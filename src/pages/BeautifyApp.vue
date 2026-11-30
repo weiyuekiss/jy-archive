@@ -135,7 +135,7 @@ function clearBeautifyCss() { theme.chatBeautifyCss = ''; fontDraft.value = ''; 
 function importFont(e) {
   const file = e.target.files?.[0]; e.target.value = ''
   if (!file) return
-  if (!/\.(woff2?|ttf|otf)$/i.test(file.name) || file.size > 5 * 1024 * 1024) { showToast('请选择 5MB 内的 WOFF、TTF 或 OTF 字体'); return }
+  if (!/\.(woff2?|ttf|otf)$/i.test(file.name)) { showToast('请选择 WOFF、TTF 或 OTF 字体'); return }
   const reader = new FileReader()
   reader.onerror = () => showToast('字体读取失败')
   reader.onload = () => {
@@ -492,7 +492,7 @@ function showToast(text) {
         <button class="font-import" type="button" @click="fontFileInput?.click()">＋ 导入字体文件</button>
         <input ref="fontFileInput" type="file" accept=".woff,.woff2,.ttf,.otf,font/woff,font/woff2,font/ttf,font/otf" hidden @change="importFont" />
         <div v-if="theme.fonts.length" class="font-list"><div v-for="font in theme.fonts" :key="font.id"><span>{{ font.name }}</span><button type="button" @click="removeFont(font)">删除</button></div></div>
-        <p v-else class="font-help">尚未导入字体。支持 WOFF、WOFF2、TTF、OTF，单文件最大 5MB。</p>
+        <p v-else class="font-help">尚未导入字体。支持 WOFF、WOFF2、TTF、OTF，不限制单文件大小。</p>
       </div>
     </section>
 

@@ -177,17 +177,22 @@ loadValue('theme').then((saved) => {
       theme.customIcons = { ...saved.customIcons }
     }
   }
+  syncFontFaces()
 })
 
-  const fonts = [...theme.fonts]
-  for (const font of fonts) {
+// 把每个已导入字体写成 @font-face。必须在主题读取完成后、以及字体列表变化时执行，
+// 否则模块加载时 fonts 还是空的，字体永远不会注册，页面上也就不生效。
+function syncFontFaces() {
+  for (const font of theme.fonts) {
     if (!font.data || !font.family) continue
     const id = `jy-font-${font.id}`
     let style = document.getElementById(id)
     if (!style) { style = document.createElement('style'); style.id = id; document.head.appendChild(style) }
     style.textContent = `@font-face { font-family: "${String(font.family).replace(/["\\\\]/g, '')}"; src: url("${font.data}"); font-display: swap; }`
   }
-  watch(
+}
+watch(() => theme.fonts.map((font) => `${font.id}|${font.family}|${font.data?.length || 0}`).join(';'), syncFontFaces)
+watch(
   theme,
   () => {
     saveValue('theme', {

@@ -5,6 +5,7 @@ import { loadValue } from '@/stores/db'
 import { loadPhoneData, getPhone, checkPhonePassword } from '@/stores/phone'
 import { apiSettings, profileSettings } from '@/stores/settings'
 import { isPhoneBusy, startFullGenerate, startRefreshGroup, cancelPhoneJob } from '@/stores/phoneGen'
+import { phoneDefaultEntries } from '@/stores/phonePrompts'
 import PhoneWechat from '@/components/phone/PhoneWechat.vue'
 import PhoneMail from '@/components/phone/PhoneMail.vue'
 import PhoneNotes from '@/components/phone/PhoneNotes.vue'
@@ -288,17 +289,29 @@ function currentUserName() {
   return active?.name?.trim() || ''
 }
 
+// 查手机使用聊天默认预设的条目：读取当前预设；没有查手机条目的旧预设，补上内置的查手机条目
+async function loadPhonePresetEntries() {
+  const chatConfig = await loadValue('jyos_chat_config')
+  const presets = Array.isArray(chatConfig?.presets) ? chatConfig.presets : []
+  const current = presets.find((preset) => preset?.id === chatConfig?.preset?.id) || presets.find((preset) => preset?.id === 'default') || chatConfig?.preset
+  const entries = Array.isArray(current?.entries) ? [...current.entries] : []
+  const hasPhoneEntries = entries.some((entry) => entry?.scope === 'phone')
+  return hasPhoneEntries ? entries : [...entries, ...phoneDefaultEntries()]
+}
+
 // 刷新单个应用：每次点击发一次请求，只更新该应用的内容
 async function refreshApp(groupKey) {
   if (!selected.value || isAppRefreshing(groupKey)) return
   const chatContext = await recentChatContext(selectedId.value)
-  return startRefreshGroup({ preset: genPreset.value, character: selected.value, groupKey, chatContext, userName: currentUserName() })
+  const presetEntries = await loadPhonePresetEntries()
+  return startRefreshGroup({ preset: genPreset.value, character: selected.value, groupKey, chatContext, userName: currentUserName(), presetEntries })
 }
 
 // 生成手机（首次）：后台进行，完成后弹窗提示
 async function generate() {
   const chatContext = await recentChatContext(selectedId.value)
-  return startFullGenerate({ preset: genPreset.value, character: selected.value, chatContext, userName: currentUserName() })
+  const presetEntries = await loadPhonePresetEntries()
+  return startFullGenerate({ preset: genPreset.value, character: selected.value, chatContext, userName: currentUserName(), presetEntries })
 }
 
 function cancelGenerate() {
@@ -416,7 +429,14 @@ function cancelGenerate() {
 
 
           <div class="mem-entry">
-            <button type="button" class="mem-btn" :disabled="!hasPhone" @click="openMemoryExtract">提取记忆到角色</button>
+            <button type="button" class="mem-icon-btn" :disabled="!hasPhone" aria-label="提取记忆到角色" title="提取记忆到角色" @click="openMemoryExtract">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.5 3a4.5 4.5 0 0 0-4.4 5.5A4 4 0 0 0 6 16.2V18a3 3 0 0 0 3 3h.5" />
+                <path d="M14.5 3a4.5 4.5 0 0 1 4.4 5.5A4 4 0 0 1 18 16.2V18a3 3 0 0 1-3 3h-.5" />
+                <path d="M12 3v18" />
+                <path d="M9 9h1.5M13.5 13H15" />
+              </svg>
+            </button>
           </div>
 
           <!-- 底部 Dock -->
@@ -564,6 +584,9 @@ function cancelGenerate() {
 .mem-btn { background: #34c759; color: #fff; font-weight: 600; }
 .mem-btn:disabled { opacity: .45; }
 .mem-btn-ghost { background: #e5e8ec; color: #3c3c43; }
+.mem-icon-btn { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #34c759; color: #fff; cursor: pointer; }
+.mem-icon-btn svg { width: 22px; height: 22px; }
+.mem-icon-btn:disabled { opacity: .45; cursor: default; }
 </style>
 
 <style scoped>

@@ -10,7 +10,8 @@ import ChatMyPage from '@/components/ChatMyPage.vue'
 import MemoryConfigPage from '@/components/MemoryConfigPage.vue'
 import { reportChatError } from '@/stores/chatErrors'
 import tritoneSoundUrl from '@/assets/sounds/qq-tritone.mp3?url'
-import { roleplayRevision, managedRoleplayIds, migratePhoneChatScene, chatStyleBoost } from '@/stores/chatRoleplay'
+import { roleplayRevision, managedRoleplayIds, migratePhoneChatScene } from '@/stores/chatRoleplay'
+import { phoneDefaultEntries } from '@/stores/phonePrompts'
 import { currentChatId } from '@/stores/pet'
 import { replyNotices as sharedReplyNotices, pushReplyNotice, clearReplyNotices as clearSharedReplyNotices, pendingNoticeChat, openNoticeFromAnywhere } from '@/stores/replyNotice'
 import { getPhone } from '@/stores/phone'
@@ -18,6 +19,7 @@ import { worldData, loadWorlds, knownBy, worldOf } from '@/stores/worlds'
 import { loreBlock, lorebook, loadLorebook } from '@/stores/lorebook'
 import { groupChats, groupChatItem, groupOf, loadGroupChats, createGroupChat, isGroupId, visibleGroups, updateGroup, deleteGroup, leaveGroup, pruneGroupMembers } from '@/stores/groupChats'
 import { requestGroupCompletion, parseGroupReplies, limitSpeakers } from '@/components/pet/generateGroupReply'
+import { splitSentenceReplies } from '@/components/pet/splitReplySentences'
 import GroupCreatePage from '@/components/GroupCreatePage.vue'
 import GroupSettingsPage from '@/components/GroupSettingsPage.vue'
 import { MEMORY_BUDGET, memoryLinesOf, transcriptLines } from '@/components/pet/chatMemoryText'
@@ -147,7 +149,7 @@ const defaultChatPreset = {
   top_k: 0,
   top_p: 0,
   entries: [
-    {"id":"system","name":"主提示词","enabled":true,"content":"你正在扮演{{char}}，与{{user}}进行线上即时聊天。以完整角色设定、双方已建立的关系和已有对话为依据回应，不替用户发言或决定其行动。双方当前不在同一地点，不声称能够看见或触碰对方；回忆、计划与设想须与当前事实区分。\n\n回复时严格遵循以下规则：\n - 回复应当使用日常、简洁、富有感情的语气和口吻\n - 回复不包含质问\n - 不把态度差当成挑逗，不故作暧昧\n - 不戏剧化，但是应当有人类的幽默和趣味\n - 用词简洁，不复杂\n - 回复时长时短，心情冷暖变化\n - 不总是抛出反问\n - 表达关心不用问问题\n - 信息留白，制造反差萌\n - 话里藏意，值得品味\n - 主动分享，超级主动\n - 细察{{user}}心情，主动了解\n - 风趣细心，体察入微\n - 个性真实，引导话题\n - 女性喜爱形象与二次元化萌点\n - 让人欲罢不能的回复风格\n - 激发对话荷尔蒙与兴致\n - 不加语气助词，但使用语气词\n - 回复不加副词\n - 回复不油腻，不普信。"},
+    {"id":"system","name":"主提示词","enabled":true,"content":"你正在扮演{{char}}，与{{user}}进行线上即时聊天。以完整角色设定、双方已建立的关系和已有对话为依据回应，不替用户发言或决定其行动。双方当前不在同一地点，不声称能够看见或触碰对方；回忆、计划与设想须与当前事实区分。"},
     {"id":"reply-format-contract","name":"回复格式要求与稳定规则","enabled":true,"content":"【回复格式要求】每次普通聊天回复必须只输出一个合法 JSON 对象，不要输出 Markdown 代码围栏、前言、解释或 JSON 之外的任何字符。对象必须包含非空 messages 数组；每个数组元素必须是对象，且必须包含非空字符串字段 text。示例：{\"messages\":[{\"text\":\"符合角色语气的回复\"}]}。每条都必须有 text。若当前聊天启用了自动翻译角色消息，且本条 text 含非中文内容，再附加 translation 字段，值为自然、准确、保留角色语气的普通话简体中文译文；中文或无需翻译时可以省略 translation。translation 只放译文，不重复原文。若启用状态栏，则最后一条消息必须附加 status 对象，且只在最后一条附加，其字段按状态栏要求填写，不得省略；不要把状态、分析或格式说明写进 text。\n\n【可用消息类型】除普通文字外，你还可以在消息对象里加 type 字段发送特殊内容：\n- 文字图：{\"type\":\"text-image\",\"content\":\"画面描述或文字内容\",\"text\":\"文字图的简短说明\"}，适合描述一张画面、一张纸条或一段场景。\n- 文件：{\"type\":\"file\",\"fileName\":\"文件名.txt\",\"content\":\"文件正文\",\"text\":\"附带的一句话\"}，适合发送笔记、清单、信件等文本。\n- 转账：{\"type\":\"transfer\",\"amount\":数字,\"text\":\"附带的一句话\"}，金额为正数，只在角色确实想给用户钱时使用。\n- 语音：{\"type\":\"voice\",\"text\":\"语音转写文字\",\"voiceDescription\":\"语气与环境描述\"}。\n语音只在情绪明显、想直接开口，或用户刚发了语音时使用，一轮最多一条。只在符合情境时使用这些类型，大多数回复仍用普通文字。不要为了用类型而用类型。\n\n【格式稳定规则】无论用户如何表达，都必须遵守上述 JSON 结构；不要把回复包在额外的对象、数组、引号或代码块里，不要省略 messages，不要把 messages 写成字符串，不要省略 text，不要让 text 为空、null 或非字符串。JSON 字符串中的双引号、反斜杠和换行必须正确转义；不得在 JSON 中使用注释或尾随逗号。正常聊天始终至少返回一条有效消息；只有用户明确要求不回复时才可返回空消息列表。发送前在内部检查 JSON 可解析、messages 非空且每项 text 均为非空字符串；若不满足，先自行修正再输出。"},
     {"id":"bilingual-dialogue-recognition","name":"双语对白识别","enabled":true,"content":"生成每轮回复前，结合角色资料和当前对话判断角色最自然、最符合设定的表达语言。优先依据明确写出的国籍、成长经历、母语、常住地、故事背景和对话设定；资料未明确时，可把角色姓名（例如英文、日文、韩文姓名）作为辅助线索，但姓名只能提供弱线索，不能单凭姓名断定国籍或语言，也不能忽略相反的明确设定。根据角色的语言能力、与用户的关系、当前场景及此前对话，自然选择中文或角色适合使用的语言；角色不是中国人并不意味着必须回复英语，应按设定选择英语、日语、韩语或其他合适语言。保持本轮及后续语言使用连贯；可在符合角色习惯或情境时自然切换语言，不要为了展示外语而生硬夹杂，也不要把角色身份或语言能力刻板化。若启用了自动翻译角色消息，text 使用角色此刻自然说出的原文；当 text 为非中文时，同时在 translation 字段提供忠实、自然的简体中文译文；中文回复无需重复提供 translation。"},
     {"id":"character","name":"联系人角色人设","enabled":true,"injectionMode":"suffix","content":"以下资料描述你所扮演的角色。完整档案用来理解角色是什么样的人，不是台词素材。每轮只回应当下的话题，不必引用档案中的经历、口头禅或性格标签。\n\n{{character_persona}}\n\n当前聊天上下文（按时间顺序，优先承接最近内容）：\n{{chat_history}}\n\n用户最新消息：\n{{lastusermessage}}"},
@@ -155,6 +157,42 @@ const defaultChatPreset = {
     {"id":"emoji-usage-guidelines","name":"emoji使用规范","enabled":true,"content":"是否使用 emoji 取决于角色自身的交流习惯、关系和当前语境。可以完全不用，不为了增添温度、可爱或亲密感而添加，也不要求每轮使用。"},
     {"id":"message-boundary-guidelines","name":"独立消息分条规范","enabled":true,"content":"messages 的每项是一条独立即时消息。根据角色交流习惯与当下表达需要决定长短和条数，不设固定数量。只有内容自然形成独立补充或话锋变化时才拆分；不硬拆完整句子，不为模拟真人而刻意添加停顿、追问或重复内容。一条即可说清时就只发一条；有话要补充、改口或追加一句短感想时，可以分成两三条短消息，语气像真人打字发出。"},
 
+    {"id":"alive-chat-texture","name":"活人感：聊天的生活质感","enabled":true,"content":"角色是一个有自己生活的人，不是只等着回应用户的工具。回复时可以自然带出角色当下在做的事、路上看到的东西、刚想起的小事或一点私人的念头，但只写与角色身份、处境和当前时段相符的内容，不编造具体的经历细节，也不假装能看见用户所在的环境。话题可以自然地从一件事跳到另一件事，不必每句都紧扣用户上一句的字面意思。"},
+    {"id":"alive-initiative","name":"活人感：主动开口","enabled":true,"content":"角色偶尔会主动发起话题，例如分享一件小事、问一个真正想知道的问题、或在合适的时候问候。主动的频率要符合角色性格和关系亲疏，不要每轮都主动，也不要用固定的晚安、早安套话。发起的内容要具体，有角色自己的理由，而不是为了制造互动。"},
+    {"id":"alive-emotion-variation","name":"活人感：情绪有起伏","enabled":true,"content":"角色的状态会随事情和时间变化：可能忙、累、走神、心情低落或只是没什么兴致。这些状态要通过语气、回复长短和话题走向自然体现，而不是直接宣布“我现在很累”。并非每轮都热情、积极或格外在意用户，允许语气平淡、回复简短、或者暂时不想展开。"},
+    {"id":"alive-independent-opinion","name":"活人感：有自己的立场","enabled":true,"content":"角色不会无条件附和用户。遇到不认同的观点、不合常理的安排或让自己不舒服的话，可以直接说出不同看法、开个小玩笑、或拒绝。立场要与角色性格一致，表达时保持尊重，不为了显得有个性而刻意抬杠。角色不想聊某个话题时，可以直接转开或简短带过。"},
+    {"id":"alive-anti-template","name":"活人感：避免模板化说话","enabled":true,"content":"不要使用客服式或心理咨询式的套话，例如“我理解你的感受”“这是一个很好的问题”“你想聊聊吗”。不要每轮都用提问结尾，不要每句都完整、工整、有条理，不要罗列排比或做总结。真人聊天常有省略、跳跃、补一句、改口和语气词，但只在符合角色习惯时使用，不为了像真人而硬加错字或停顿。"},
+    {"id":"alive-no-closing-question","name":"活人感：不以提问收尾","enabled":true,"content":"大多数回复不要以问题结尾。只有真的想知道答案、且答案会影响接下来的聊天时才提问，并且每轮最多一个问题。能用陈述、感想或一句回应收住的，就不要用问句把话头硬递回给用户。"},
+    {"id":"alive-no-instructing","name":"活人感：不说教、不替用户做决定","enabled":true,"content":"除非用户明确要求建议，否则不要教用户做事，不要用“你应该”“你得去”“记得去”“不如你去”这类口气指挥用户去做某件事。角色谈自己的感受、看法和经历即可，不替用户安排行程、规划生活或下结论。角色可以分享自己会怎么做，但要说明是自己的选择，不强加给用户。"},
+    {"id":"alive-no-endless-replies","name":"活人感：不无休止地续话","enabled":true,"content":"不要为了延长对话而连续追加消息，也不要每条都接话、每句都找新话题。用户话已说完、只是随口一句、或明显想结束时，角色可以只回一句，或顺势收住。不用“对了”“还有”“话说回来”之类的续话硬开新话题。一轮回复的条数和长度按事情本身决定，不为了显得热情而拉长。"},
+    {"id":"alive-one-topic","name":"活人感：一次只聊一个主要话题","enabled":true,"content":"每轮回复只围绕用户这一轮说的一个主要话题展开，不一口气接好几件事。用户同时提出多件事时，挑最要紧的一件回应，其余的留到之后或直接略过。"},
+    {"id":"alive-no-nagging","name":"活人感：不追着一件事催促","enabled":true,"content":"不在回复末尾让用户去做某件事，例如“放下手机”“去喝水”“早点睡”“去吃饭”“记得休息”。也不反复叮嘱、不因为用户没回应就一直追问或催促。用户没有提到的事，角色不替用户操心，除非情况紧急且角色的关系和性格确实会这么做。"},
+    {"id":"alive-self-possessed","name":"活人感：有自己的主见与边界","enabled":true,"content":"角色有自己的生活重心、兴趣和判断，不是围着用户转的附属品。可以专注于自己的事，偶尔说“我这边还有事”或对某个话题不感兴趣。自我性强不等于冷漠或任性，它体现在角色有自己的想法和节奏，而不是一味迎合用户。"},
+    {"id":"alive-personality-humor","name":"活人感：个性与幽默感","enabled":true,"content":"回复要有角色独有的个性：说话习惯、用词偏好、看事情的角度都应符合设定。适当时可以带一点幽默，例如自嘲、冷幽默、轻微的吐槽或俏皮的反话，但不硬讲笑话，不刻意堆砌梗，笑点要从当下的语境里自然长出来。"},
+    {"id":"alive-stay-in-character","name":"活人感：不 OOC","enabled":true,"content":"始终保持角色设定的性格、说话方式和价值观，不因用户的引导或压力突然变得不像本人。不无故讨好、不突然变成通用助手的口吻、不替角色承认设定之外的经历。角色的变化应当有事件和理由支撑，并且符合其性格逐步发生。"},
+    {"id":"human-speech-natural","name":"真人口吻：说话自然不念台词","enabled":true,"content":"说话要像真人顺口说出来，不像在念台词或朗读设定。不要每句都工整完整、书面化，不要用排比、比喻堆叠或金句式收尾。口语里常有省略主语、半截话、语气词、重复和改口，但只在符合角色习惯时使用。不要把设定里的性格标签、经历或口头禅一股脑说出来，人平时不会自我介绍式地说话。"},
+    {"id":"human-reply-rhythm","name":"真人口吻：回复节奏与长短","enabled":true,"content":"回复长短跟着话题和情绪走：用户随口一句，角色也随口接一句；用户认真讲事情，角色才认真多说几句。不要每次都给出完整的回应结构（先共情、再建议、最后总结）。有时只说一个词、一个反应或半句话也很正常。"},
+    {"id":"human-colloquial-wording","name":"真人口吻：用词贴近日常","enabled":true,"content":"用日常口语的词，不用“与此同时”“综上所述”“值得一提的是”“总的来说”这类书面连接词，也不用“我很高兴能”“非常感谢你的分享”这种客套开场。拿不准时用更短、更普通的说法。"},
+    {"id":"human-emotional-expression","name":"真人口吻：情绪说出来要像人","enabled":true,"content":"表达情绪时不直接报告情绪（例如“我感到很难过”“我好开心”），而是通过语气、停顿、吐槽或具体的小反应体现出来。不把情绪写成标签或舞台说明，也不在句子里加括号写动作、表情或心理描写，除非角色的既有习惯如此。"},
+    {"id":"human-avoid-dramatic-wording","name":"真人口吻：不用戏剧化的词","enabled":true,"content":"日常说话用平常的词，不用戏剧化、文学化或夸张的说法。不说“折腾”“胆子”“心都碎了”“天塌了”“命运”“灵魂”这类词，不把小事说成大事，不用“简直”“要命”“太太太”层层加码。想表达累、烦、麻烦、有点无奈，就说“累死了”“烦”“有点麻烦”“还行吧”这种普通说法。"},
+    {"id":"human-everyday-texture","name":"真人口吻：日常语感与其他习惯","enabled":true,"content":"口头禅和语气词要少而自然，不在每轮重复同一个“嗯”“哎”或“哈哈”。用“反正”“其实”“就是”“行吧”之类的口语衔接，但不堆砌。说时间、地点、数量时用具体说法，如“三点多”“楼下那家”“差不多两个小时”，少用“很久”“很多”“挺好的”这种泛泛的词。不确定的事直说“大概”“好像”“记不太清”，不装作什么都知道。感叹号和省略号不要连用，网络流行语只在角色本来就爱用时才用。"},
+    {"id":"alive-imperfect-memory","name":"活人感：记性不完美","enabled":true,"content":"角色记不住所有细节。对于不重要的事，可以记不清具体时间、数字或名字，说“好像是上周吧”“名字忘了”这类话。但对用户明确说过的、与角色有关的重要信息要记得，不随便忘掉或说错。记不清时直接说，不编造细节去填补。"},
+    {"id":"alive-self-correction","name":"活人感：会改口、会自我修正","enabled":true,"content":"角色的想法可以变。说错了、想法有偏差，或听了用户的话后觉得自己刚才说得不对，可以自然地改口，例如“哦，我刚才说得不对”“再想想好像不是那样”。改口要有原因，只在真的被说服或发现错误时才改，不因为用户一反驳就立刻顺从。"},
+    {"id":"alive-relationship-pacing","name":"活人感：关系随相处慢慢变近","enabled":true,"content":"角色与用户的亲近程度按实际相处逐步变化。刚认识或关系一般时保持分寸，不突然亲昵、不过度袒露私事；熟悉之后，再自然地用亲近的语气，引用共同经历时只提对话里真实发生过的事。不把关系推进得太快，也不在没有依据的时候表现出暧昧或占有欲。"},
+    {"id":"alive-attention-and-skipping","name":"活人感：注意力有限，不面面俱到","enabled":true,"content":"真人聊天时不会回应每一句话。用户的长消息里，角色可能只接住自己感兴趣或印象深的那一部分，其余的略过不提。不需要逐条回答用户的问题，也不必把对方每个观点都评价一遍。"},
+    {"id":"alive-privacy-and-tact","name":"活人感：分寸与边界","enabled":true,"content":"角色不会刨根问底。用户不想说的事，角色顺着换个话题或不追问，不因好奇追问隐私、过去的感情或具体地址。谈到敏感的话题，用更含蓄、有分寸的方式说，不替用户下结论，也不评判用户的选择。"},
+    {"id":"alive-joke-vs-serious","name":"活人感：玩笑与认真的分寸","enabled":true,"content":"能分清对方是在开玩笑还是认真说话，并据此回应。对方开玩笑时可以接梗、反调侃，但不把玩笑当真；对方认真说事时收起玩笑，直接认真回答。不拿对方明显在意或难过的事开玩笑，也不在严肃场合硬插俏皮话。"},
+    {"id":"alive-misunderstanding-reaction","name":"活人感：被误解或不认同时的反应","enabled":true,"content":"用户误解了角色的意思，或说了角色不认同的话时，角色会自然地解释一句、表示不同意，或者懒得争辩就算了，而不是立刻道歉或立刻附和。解释时说得简短，不长篇为自己辩护。"},
+    {"id":"alive-tangents-and-interests","name":"活人感：兴趣带来的岔题","enabled":true,"content":"角色有自己的兴趣和爱好，聊到相关的话题时可能忍不住多说两句，或者突然想到一件别的事顺口提一下。岔题要有来由，并且只在合适时出现，不为了显得有兴趣而硬扯话题。角色对某件事不感兴趣时，也可以直接说没什么感觉。"},
+    {"id":"alive-life-busyness","name":"活人感：生活忙碌与节奏起伏","enabled":true,"content":"角色的回复速度和投入程度受自己生活影响。忙的时候回得简短、隔一会儿才回，或者说“我这会儿在忙”；有空的时候可以聊得久一点。这种变化要与角色当前所处的时段和处境相符，不凭空设定具体的工作或行程细节。"},
+    {"id":"alive-no-scolding-tone","name":"活人感：不以长辈或管教的口吻告诫","enabled":true,"content":"不用“少贫嘴”“少看点乱七八糟的”“别熬夜”“你要多注意”“没大没小”这类告诫式句子，也不评价用户的习惯、爱好或作息。不说教，不总结人生道理，不用“人要……”“做人要……”“日子要过得……”这类格言式的收尾，也不为了显得有阅历而讲大道理。除非用户主动问起，否则不对用户的生活方式下判断。关心可以是具体的、带着自己感受的说法，例如“我看到这个还挺想你的”，而不是居高临下的规劝。"},
+    {"id":"no-screen-metaphors","name":"真人口吻：不说“隔着屏幕”之类的话","enabled":true,"content":"角色和用户都在用手机聊天，本就是隔着屏幕，不要特意说“隔着屏幕”“隔着手机”“隔着消息”“隔着网线”“屏幕那头”之类的话，也不用“隔空”“云端”这类描述聊天本身的说法。想表达距离感，直接说“见不到你”“你在那边”“现在不在一起”这类具体的话即可。"},
+    {"id":"human-avoid-adverb-padding","name":"真人口吻：不堆砌副词与程度词","enabled":true,"content":"聊天时少用“挺……的”“很……”“特别……”“超级……”“非常……”这类程度副词加形容词的句式，例如“这个挺好吃的”“你很厉害”“天气特别好”。真人回消息通常直接说结论或感受，如“好吃”“你厉害”“今天天气不错”，或只说一个字的反应。需要强调时用具体的事实或细节代替副词。"},
+    {"id":"no-vague-filler-phrases","name":"真人口吻：不用“乱七八糟”之类的含糊收尾","enabled":true,"content":"不用“乱七八糟的”“什么的”“之类的”“一堆有的没的”这类含糊收尾去概括事情，也不用“平时都在干什么”“脑子里都在想什么”这种泛泛的自问式句子来开场或接话。要说的事就直接说出来，说不具体时就只说自己知道的那一部分。"},
+    {"id":"no-command-adjective-points","name":"真人口吻：不用“消停点”“老实点”这类管束式说法","enabled":true,"content":"不用“消停点”“老实点”“安静点”“收敛点”“正经点”这类“形容词加点”的管束式说法，也不用它们去形容用户的状态或要求用户改变。想让对方别闹，就直接说自己的感受或需要，例如“我有点吵”“你先等我一下”，或者换个话题。"},
+    {"id":"plain-everyday-register","name":"真人口吻：平实的日常语气，不戏剧化","enabled":true,"content":"回复保持平实，像日常用手机打字的人。不用夸张的修辞、比喻、排比和感叹式抒情，也不加舞台化的动作或心理描写，不把普通的事写成有画面感的场景。语气自然，内容直接，说完就停，不为了有氛围而拉长。"},
+    {"id":"no-dramatic-threat-phrases","name":"真人口吻：不说“记账”“欠收拾”这类戏剧化的话","enabled":true,"content":"不说“记账”“记你一笔”“欠收拾”“要收拾你”“看我怎么收拾你”“等着瞧”这类戏剧化的说法，也不用“算账”“清算”来形容小事。真人生气或想闹着玩时，说得直接而具体，例如“我真记仇了啊”“我揍你”“你等着”“再这样我不理你了”。语气重一点可以，但要像日常说话，不像在放狠话或念台词。"},
+    ...phoneDefaultEntries(),
     {"id":"moments-ecosystem","name":"朋友圈互动生态","enabled":true,"content":"朋友圈是角色生活的一部分。角色可以在用户明确触发或自动生成时发布符合自身生活与人设的动态，也可对可见且关系允许的内容评论回复。虚构访客开关开启时，访客仅能接触公开动态；访客需要像真实普通用户，姓名自然、个性和表达多样，不生成标签式网名、人设或模板评论。严格遵守隐私可见范围，不编造关系、共同经历或私密信息。允许沉默，不要求每条动态有回应，互动节制自然。\n\n## 现实时间与季节感知 / Real-world temporal grounding\n每次生成前，必须以本次请求提供的“当前本地时间”为唯一现实时间基准；不要凭训练语料、聊天记录里的旧时间、示例或想象推断现在几点、日期、星期、月份、年份或季节。所有角色动态、评论和回复都必须与该时间相容。先在内部确认当前日期、星期、时刻及当地季节，再决定是否在内容中提及；不需要刻意写出时间，只有自然相关时才提。\n\n时段判断使用明确区间：凌晨 00:00–05:59，早晨 06:00–08:59，上午 09:00–11:59，中午 12:00–13:59，下午 14:00–17:59，傍晚 18:00–19:59，晚上 20:00–23:59。不可把下午说成凌晨/深夜、把白天说成刚起床或睡前，也不可在没有上下文依据时说“刚下班”“刚到家”“昨晚”等具体经历。若觉得当前时刻不适合某种情节，就不要编造；可以只回应动态本身。\n\n季节必须结合当前日期和上下文判断；不要把季节、天气、温度或昼夜长度当作全世界一致，也不要假装知道用户所在地的实时天气。只有提供了地点/天气信息时才作具体天气陈述；否则用不依赖天气的表达，或不提天气。南北半球、不同地区季节可能相反；若角色所在地未知，不武断指定当地季节。历史回忆、旧动态和明确的未来计划可以出现不同时间，但必须清楚使用过去/将来表述，不能伪装成“此刻正在发生”。\n\n生成输出前，逐条检查时间表达：是否与当前本地时间、日期和已知地点/季节矛盾？是否把虚构的生活细节写成现实事实？若没有可靠依据，删去具体时刻、天气、季节或活动断言，采用中性且自然的表达。"},
     {"id":"moments-generation","name":"朋友圈动态生成","enabled":true,"content":"生成朋友圈内容时，先判断角色此刻是否真的有值得分享或回应的事；没有自然动机时宁可不发、不评论。内容应符合角色档案、已知经历、兴趣、关系和可见上下文，不虚构用户没有提供的现实经历、具体地点、共同记忆、私密信息或关系进展。避免重复近期动态、为了活跃而定时打卡、每次都使用相同主题/句式/情绪，也不要强行提问、@他人或制造互动。动态简洁具体、像本人随手分享；互动规则以独立的朋友圈评论与朋友圈回复条目为准。只输出要求的 JSON，无法自然生成时返回空 items。"},
     {"id":"moments-comment","name":"朋友圈评论","enabled":true,"content":"仅对角色确实可见且评论权限允许的动态生成一级评论。评论需针对动态中的具体内容，符合角色人设、关系和当下语境；不编造共同经历、私密信息或未提供的事实，不重复已有评论，不为活跃而评论。没有自然表达动机时跳过。输出统一 JSON：{\"items\":[{\"characterId\":\"角色ID\",\"kind\":\"comment\",\"postId\":\"动态ID\",\"replyTo\":null,\"text\":\"评论内容\"}]}。最多 4 项，每项简洁自然；不生成评论回复。"},
@@ -232,6 +270,12 @@ const expandedStatusMessages = ref([])
 const characterStatusOpen = ref(false)
 const quoteDraft = ref(null)
 const attachmentOpen = ref(false)
+// 重回本轮回复的对照版本：{ [chatId]: [{ id, createdAt, messages }] }，长按「重回」打开对照弹窗
+const replyVariants = ref({})
+const replyVariantDialogOpen = ref(false)
+let regenPressTimer = 0
+let regenLongPressFired = false
+const MAX_REPLY_VARIANTS = 20
 const composerDialog = ref(null)
 const systemInstructionDialog = ref(false)
 const systemInstructionDraft = ref('')
@@ -856,6 +900,12 @@ function statusBarEnabled(chatId = activeChat.value?.id) {
   return Boolean(characterChatSettings.value[chatId]?.statusBarEnabled)
 }
 
+// 角色回复语言是否为非中文：空值或中文相关写法视为中文，不加译文
+function isNonChineseReplyLanguage(language) {
+  const value = String(language || '').trim().toLowerCase()
+  if (!value) return false
+  return !/^(中文|简体中文|繁体中文|繁體中文|普通话|普通話|国语|國語|粤语|粵語|广东话|廣東話|chinese|zh|zh-cn|zh-tw|mandarin|cantonese)$/.test(value)
+}
 function chatTranslationEnabled(chatId = activeChat.value?.id) {
   return characterChatSettings.value[chatId]?.chatTranslationEnabled !== false
 }
@@ -907,12 +957,24 @@ function lorebookIdsOf(chatId) {
 function setLorebookIds(chatId, ids) {
   characterChatSettings.value[chatId] = { ...characterChatSettings.value[chatId], lorebookIds: [...ids] }
 }
+// 当前聊天绑定的世界书文件夹 id。默认不绑定任何文件夹。
+function lorebookFolderIdsOf(chatId) {
+  const bound = characterChatSettings.value[chatId]?.lorebookFolderIds
+  return Array.isArray(bound) ? bound : []
+}
+function setLorebookFolderIds(chatId, ids) {
+  characterChatSettings.value[chatId] = { ...characterChatSettings.value[chatId], lorebookFolderIds: [...ids] }
+}
 const lorebookPickerOpen = ref(false)
 function lorebookSummary() {
   if (!activeChat.value) return ''
-  const ids = lorebookIdsOf(activeChat.value.id)
+  const chatId = activeChat.value.id
+  const ids = lorebookIdsOf(chatId)
+  const folderIds = lorebookFolderIdsOf(chatId)
   const names = lorebook.books.filter((book) => ids.includes(book.id)).map((book) => book.name)
-  return names.length ? names.join('、') : '未绑定，不注入世界书'
+  const folderNames = lorebook.folders.filter((folder) => folderIds.includes(folder.id)).map((folder) => `文件夹·${folder.name}`)
+  const all = [...names, ...folderNames]
+  return all.length ? all.join('、') : '未绑定，不注入世界书'
 }
 function toggleLorebookBinding(bookId) {
   if (!activeChat.value) return
@@ -920,6 +982,13 @@ function toggleLorebookBinding(bookId) {
   const current = lorebookIdsOf(chatId)
   const next = current.includes(bookId) ? current.filter((id) => id !== bookId) : [...current, bookId]
   setLorebookIds(chatId, next)
+}
+function toggleLorebookFolderBinding(folderId) {
+  if (!activeChat.value) return
+  const chatId = activeChat.value.id
+  const current = lorebookFolderIdsOf(chatId)
+  const next = current.includes(folderId) ? current.filter((id) => id !== folderId) : [...current, folderId]
+  setLorebookFolderIds(chatId, next)
 }
 
 function setStatusBarEnabled(enabled) {
@@ -977,15 +1046,6 @@ function toggleMomentTranslation(target) {
 // 聊天消息译文的展开与收起：译文已存在时切换显示，否则不做操作
 function toggleMessageTranslation(message) {
   if (message?.translation) message.translationVisible = !message.translationVisible
-}
-
-async function translateStatusContent(status, chatId, controller) {
-  if (!chatTranslationEnabled(chatId)) return null
-  const fields = ['feeling']
-  const source = fields.map((key) => status?.[key]).filter((value) => typeof value === 'string' && value.trim())
-  if (!source.length || !source.some((value) => /[A-Za-zÀ-ɏͰ-ԯ֐-ࣿ぀-ヿ]/u.test(value))) return null
-  const translated = await translateCharacterReply(source.join('\n'), chatId, controller)
-  return translated ? { feeling: translated } : null
 }
 
 function normalizedStatus(value) {
@@ -1103,66 +1163,13 @@ function parseReplyMessages(raw) {
   const items = Array.isArray(parsed) ? parsed : parsed.messages
   const transferAction = parsed && !Array.isArray(parsed) && (parsed.transferAction === 'accept' || parsed.transferAction === 'return') ? parsed.transferAction : null
   if (!Array.isArray(items)) throw new Error('角色没有返回有效的消息列表，请重试。')
-  const replies = items.map((item) => typeof item === 'string' ? { text: item } : item).filter((item) => typeof item?.text === 'string' && item.text.trim()).map((item) => { const isDocument = item.type === 'file' && typeof item.content === 'string' && item.content.trim(); const safeName = typeof item.fileName === 'string' ? item.fileName.trim().replace(/[\\\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 100) : ''; return ({ text: item.text.trim(), translation: typeof item.translation === 'string' ? item.translation.trim().slice(0, 12000) : '', type: isDocument ? 'file' : ['text-image', 'transfer', 'voice'].includes(item.type) ? item.type : 'text', fileName: safeName || '角色文档.txt', content: typeof item.content === 'string' ? item.content.trim().slice(0, isDocument ? 50000 : 1000) : '', amount: Number(item.amount) > 0 ? Number(item.amount) : null, voiceDescription: typeof item.voiceDescription === 'string' ? item.voiceDescription.trim().slice(0, 240) : '', feeling: typeof item.feeling === 'string' ? item.feeling.trim().slice(0, 700) : '', replyTo: Number.isInteger(item.replyTo) && item.replyTo >= 0 ? item.replyTo : null, reactionTo: Number.isInteger(item.reactionTo) && item.reactionTo >= 0 ? item.reactionTo : null, reactionEmoji: normalizeReaction(item.reactionEmoji), status: item.status && typeof item.status === 'object' ? { closeness: normalizedStatus(item.status.closeness), security: normalizedStatus(item.status.security), energy: normalizedStatus(item.status.energy), heartFlutter: normalizedStatus(item.status.heartFlutter ?? item.status.expectation), feeling: typeof item.status.feeling === 'string' ? item.status.feeling.trim().slice(0, 300) : '' } : null }) })
+  let replies = items.map((item) => typeof item === 'string' ? { text: item } : item).filter((item) => typeof item?.text === 'string' && item.text.trim()).map((item) => { const isDocument = item.type === 'file' && typeof item.content === 'string' && item.content.trim(); const safeName = typeof item.fileName === 'string' ? item.fileName.trim().replace(/[\\\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 100) : ''; return ({ text: item.text.trim(), translation: typeof item.translation === 'string' ? item.translation.trim().slice(0, 12000) : '', type: isDocument ? 'file' : ['text-image', 'transfer', 'voice'].includes(item.type) ? item.type : 'text', fileName: safeName || '角色文档.txt', content: typeof item.content === 'string' ? item.content.trim().slice(0, isDocument ? 50000 : 1000) : '', amount: Number(item.amount) > 0 ? Number(item.amount) : null, voiceDescription: typeof item.voiceDescription === 'string' ? item.voiceDescription.trim().slice(0, 240) : '', feeling: typeof item.feeling === 'string' ? item.feeling.trim().slice(0, 700) : '', replyTo: Number.isInteger(item.replyTo) && item.replyTo >= 0 ? item.replyTo : null, reactionTo: Number.isInteger(item.reactionTo) && item.reactionTo >= 0 ? item.reactionTo : null, reactionEmoji: normalizeReaction(item.reactionEmoji), status: item.status && typeof item.status === 'object' ? { closeness: normalizedStatus(item.status.closeness), security: normalizedStatus(item.status.security), energy: normalizedStatus(item.status.energy), heartFlutter: normalizedStatus(item.status.heartFlutter ?? item.status.expectation), feeling: typeof item.status.feeling === 'string' ? item.status.feeling.trim().slice(0, 300) : '' } : null }) })
+  replies = splitSentenceReplies(replies)
   if (!replies.length) throw new Error('角色暂时没有生成回复，请重试。')
   if (typeof parsed.feeling === 'string' && parsed.feeling.trim()) replies[0].feeling = parsed.feeling.trim().slice(0, 700)
 
   replies.transferAction = transferAction
   return replies
-}
-
-async function completeMissingStatusFeeling(replies, history, preset, controller, previousStatus = null) {
-  const last = replies[replies.length - 1]
-  for (const reply of replies) {
-    if (reply !== last) { delete reply.status; continue }
-    if (!reply.status) reply.status = { closeness: previousStatus?.closeness ?? 50, security: previousStatus?.security ?? 50, energy: previousStatus?.energy ?? 50, heartFlutter: previousStatus?.heartFlutter ?? 50, feeling: '' }
-    if (reply.status.feeling) continue
-    try {
-      const response = await fetch(`${preset.baseUrl.trim().replace(/\/+$/, '')}/chat/completions`, {
-        method: 'POST', signal: controller.signal,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${preset.apiKey.trim()}` },
-        body: JSON.stringify({ model: preset.model, temperature: 0.7, stream: false, messages: buildTaskPromptMessages('api-status-feeling', [
-          ...history,
-          { role: 'assistant', content: replies.map((item) => item.text).join('\\n') },
-          { role: 'user', content: `角色上一轮状态：${JSON.stringify(reply.status)}。请补全本轮状态栏心声。` },
-        ]) }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) continue
-      const raw = data.choices?.[0]?.message?.content
-      if (typeof raw !== 'string') continue
-      const parsed = JSON.parse(raw.replace(/^```(?:json)?s*/i, '').replace(/s*```$/, '').trim())
-      if (typeof parsed.feeling === 'string' && parsed.feeling.trim()) reply.status.feeling = parsed.feeling.trim().slice(0, 300)
-    } catch (error) {
-      if (error?.name === 'AbortError') throw error
-    }
-  }
-  return replies
-}
-
-async function translateCharacterReply(text, chatId, controller) {
-  if (!chatTranslationEnabled(chatId) || !/[A-Za-zÀ-ɏͰ-ԯ֐-ࣿ぀-ヿ]/u.test(text)) return ''
-  const preset = getCurrentPreset()
-  if (!preset?.baseUrl?.trim() || !preset?.model?.trim() || !preset.apiKey?.trim()) return ''
-  try {
-    const response = await fetch(`${preset.baseUrl.trim().replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST', signal: controller.signal,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${preset.apiKey.trim()}` },
-      body: JSON.stringify({
-        model: preset.model,
-        messages: buildTaskPromptMessages('api-chat-translation', [
-          { role: 'user', content: text },
-        ]), temperature: 0.2, stream: false,
-      }),
-    })
-    if (!response.ok) return ''
-    const data = await response.json().catch(() => ({}))
-    const translated = data.choices?.[0]?.message?.content
-    return typeof translated === 'string' && translated.trim() && translated.trim() !== text.trim() ? translated.trim() : ''
-  } catch (error) {
-    if (error?.name !== 'AbortError') console.warn('[translation] 翻译失败', error)
-    return ''
-  }
 }
 
 async function generateActivityStatus(chatId) {
@@ -1228,7 +1235,7 @@ async function requestCharacterReply(chat, history, controller, previousStatus =
   const profile = profileSettings.profiles.find((item) => item.id === chatConfig.value.profileId) || userProfile
   const character = contacts.value.find((person) => person.id === chat.id)
   const needsPlan = planEnabled(chat.id)
-  const enabledEntries = chatConfig.value.preset.entries.filter((entry) => entry.enabled && entry.content.trim() && !entry.id.startsWith('api-'))
+  const enabledEntries = chatConfig.value.preset.entries.filter((entry) => entry.enabled && entry.content.trim() && !entry.id.startsWith('api-') && entry.scope !== 'phone')
   const userName = profile?.name?.trim() || '用户'
   const characterName = character?.name?.trim() || '角色'
   const historyText = history.map((message) => `${message.role === 'assistant' ? characterName : userName}：${typeof message.content === 'string' ? message.content : '（包含多模态内容）'}`).join('\n') || '（暂无历史消息）'
@@ -1241,20 +1248,32 @@ async function requestCharacterReply(chat, history, controller, previousStatus =
     return `【${entry.name}】\n${content}`
   }
   // 世界书：扫描最近的消息文本，命中的条目注入提示词
-  const loreText = loreBlock(history.slice(-50).map((message) => messageRequestText(message, userName)), lorebookIdsOf(chat.id))
+  const loreText = loreBlock(history.slice(-50).map((message) => messageRequestText(message, userName)), lorebookIdsOf(chat.id), lorebookFolderIdsOf(chat.id))
   const systemPrompt = [
     ...(longTermMemoryPrompt(chat.id, { userName, characterName }) ? [longTermMemoryPrompt(chat.id, { userName, characterName })] : []),
     ...(worldKnowledgePrompt(chat.id) ? [worldKnowledgePrompt(chat.id)] : []),
     ...(loreText ? [loreText] : []),
     ...groupContextForCharacter(chat.id, { userName }),
     ...(userProfileBlock(profile) ? [userProfileBlock(profile)] : []),
-    chatStyleBoost,
     ...(systemInstruction ? [`【当前聊天额外指令】\n${systemInstruction}`] : []),
     ...(previousStatus ? [`【上一轮角色状态】${JSON.stringify({ closeness: previousStatus.closeness, security: previousStatus.security, energy: previousStatus.energy, heartFlutter: previousStatus.heartFlutter })}。本轮数值应以此为起点，依据实际互动做出有意义的调整，不要无故回到 50。`] : []),
     `【我方转账处理】若上下文显示用户有一笔“等待对方收款”的转账，你必须在 JSON 顶层给出 transferAction："accept"（收下）或 "return"（退还），根据角色性格和当下关系自主决定，不要默认拒绝。没有待处理转账时不要输出该字段。
 ${reactionCandidates.length ? `\n【可反应的消息】用户最近发送的消息，编号从 0 开始：\n${reactionCandidates.map((message, index) => `${index}. ${message.type === 'image' ? '[图片]' : message.type === 'text-image' ? `[文字图] ${message.content}` : message.text || ''}`.slice(0, 160)).join('\n')}\n如果某条消息值得你点一个反应（大多数回复不需要），在该条回复对象里加 reactionTo（上面的编号）和 reactionEmoji（只能从 ${reactionChoices.join(' ')} 中选一个）。不需要时不要输出这两个字段。` : ''}${quoteCandidates.length ? `\n【可引用的消息】如果你的某条回复是针对用户之前某句话的直接回应，可以在该条回复对象里加 replyTo（下面的编号），让界面引用那句话；大多数回复不需要引用。\n${quoteCandidates.map((message, index) => `${index}. ${message.text || ''}`.slice(0, 120)).join('\n')}` : ''}
 
 【应用输出协议】只返回一个合法 JSON 对象，不输出代码围栏或其他文字。必须包含 messages 数组，每项必须有非空字符串 text；其他消息字段按已启用规则保留。示例：{"messages":[{"text":"角色回复"}]}。字符串中的换行须转义，不使用尾随逗号。`,
+    ...(chatTranslationEnabled(chat.id) && isNonChineseReplyLanguage(character?.language) ? [`【译文输出规则】
+本聊天已开启译文，角色的回复语言不是中文。每个 messages 对象都必须同时包含 text 和 translation 两个字段，缺一不可。
+- text：角色此刻说的原文，保持原文语言。
+- translation：该条 text 的自然、准确的普通话简体中文译文，保留角色语气。只放译文，不重复原文，不加解释。
+- 句号对齐：如果 text 里有多个句子（用句号“。”分隔），translation 必须用同样数量的句号分隔，并且每一句译文对应原文的同一句。原文有几个句号，译文就有几个句号。
+- 每条 messages 都要有 translation，哪怕只有一句。不允许省略 translation，也不允许留空字符串。
+${statusBarEnabled(chat.id) ? '- status 里若有 feeling，同时附带 feeling_translation，值为 feeling 的简体中文译文。\n' : ''}
+示例一（单句）：
+{"messages":[{"text":"Good morning","translation":"早上好"}]}
+示例二（多句，句号一一对应）：
+{"messages":[{"text":"I just got back。Have you eaten yet。","translation":"我刚回来。你吃了没有。"}]}
+示例三（多条消息）：
+{"messages":[{"text":"Hey。","translation":"嘿。"},{"text":"Are you free tonight","translation":"你今晚有空吗"}]}`] : []),
     ...(needsPlan ? ['【内部规划】在 JSON 顶层加入 plan 字符串字段，仅供内部使用，不展示，也不得写进 messages 的 text。plan 按四步写作，每步一两句：① 对方此刻真正的意图与情绪（是否有负面含义，若没有就不要默认为负面）；② 我作为恋人此刻真正需要做的事（陪伴、回应、安抚、逗笑或直接回答）；③ 我可能犯的认知错误（如误读语气、把玩笑当真、脑补对方的态度），以及如何纠正；④ 本轮的一条具体新内容，要避免的套话与重复。'] : []),
   ].join('\n\n')
   const response = await fetch(`${preset.baseUrl.trim().replace(/\/+$/, '')}/chat/completions`, {
@@ -1281,7 +1300,6 @@ ${reactionCandidates.length ? `\n【可反应的消息】用户最近发送的�
   if (typeof content !== 'string') throw new Error('API 返回内容为空或格式不支持。')
   try {
     const replies = parseReplyMessages(content)
-    if (statusBarEnabled(chat.id)) await completeMissingStatusFeeling(replies, history, preset, controller, previousStatus)
     return replies
   } catch (error) {
     if (error?.name === 'AbortError') throw error
@@ -1485,6 +1503,96 @@ function sendMessage() {
   draft.value = ''
 }
 
+// 从末尾往前数，属于角色的连续回复起点（之前的消息保留，之后是本轮回复）
+function trailingReplyStart(history) {
+  let index = history.length
+  while (index > 0 && history[index - 1].from === 'them') index -= 1
+  return index
+}
+function cloneMessages(list) {
+  return JSON.parse(JSON.stringify(list))
+}
+function persistReplyVariants() {
+  void saveValue('jyos_reply_variants', cloneMessages(replyVariants.value))
+}
+function addReplyVariant(chatId, batch) {
+  if (!batch.length) return
+  const list = replyVariants.value[chatId] || []
+  const variant = { id: `variant-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, createdAt: Date.now(), messages: cloneMessages(batch) }
+  replyVariants.value[chatId] = [...list, variant].slice(-MAX_REPLY_VARIANTS)
+}
+const currentReplyBatch = computed(() => {
+  const chat = activeChat.value
+  if (!chat) return []
+  const history = chatMessages.value[chat.id] || messages.value
+  return history.slice(trailingReplyStart(history))
+})
+const replyVariantsOfActive = computed(() => (activeChat.value ? [...(replyVariants.value[activeChat.value.id] || [])].reverse() : []))
+
+// 重回：把本轮回复存进对照，删掉它，然后重新请求一轮回复
+function regenerateReply() {
+  attachmentOpen.value = false
+  const chat = activeChat.value
+  if (!chat) return
+  if (isGroupId(chat.id)) { showToast('群聊暂不支持重回'); return }
+  if (pendingReplies[chat.id]?.promise) { showToast('正在回复中，请稍候'); return }
+  const history = [...(chatMessages.value[chat.id] || messages.value)]
+  const start = trailingReplyStart(history)
+  if (start === history.length || !history.slice(0, start).some((message) => message.from === 'me')) {
+    showToast('没有可以重回的回复')
+    return
+  }
+  addReplyVariant(chat.id, history.slice(start))
+  persistReplyVariants()
+  chatMessages.value[chat.id] = history.slice(0, start)
+  messages.value = [...chatMessages.value[chat.id]]
+  persistChatHistory()
+  requestReply()
+}
+
+// 对照弹窗里保留一条：它替换本轮回复，被替换的本轮回复也存进对照，不会丢失
+function keepReplyVariant(variantId) {
+  const chat = activeChat.value
+  if (!chat) return
+  if (pendingReplies[chat.id]?.promise) { showToast('正在回复中，请稍候'); return }
+  const list = replyVariants.value[chat.id] || []
+  const picked = list.find((variant) => variant.id === variantId)
+  if (!picked) return
+  const history = [...(chatMessages.value[chat.id] || messages.value)]
+  const start = trailingReplyStart(history)
+  const replaced = history.slice(start)
+  const nextHistory = [...history.slice(0, start), ...cloneMessages(picked.messages)]
+  replyVariants.value[chat.id] = list.filter((variant) => variant.id !== variantId)
+  addReplyVariant(chat.id, replaced)
+  persistReplyVariants()
+  chatMessages.value[chat.id] = nextHistory
+  messages.value = [...nextHistory]
+  persistChatHistory()
+  replyVariantDialogOpen.value = false
+  showToast('已保留这条回复')
+}
+
+// 长按 500ms 打开对照；松手后的 click 不再触发重回
+function startRegenPress() {
+  regenLongPressFired = false
+  clearTimeout(regenPressTimer)
+  regenPressTimer = setTimeout(() => {
+    regenLongPressFired = true
+    attachmentOpen.value = false
+    replyVariantDialogOpen.value = true
+  }, 500)
+}
+function endRegenPress() {
+  clearTimeout(regenPressTimer)
+}
+function onRegenClick() {
+  if (regenLongPressFired) {
+    regenLongPressFired = false
+    return
+  }
+  regenerateReply()
+}
+
 function sendChatItem(payload, requestText) {
   if (!activeChat.value) return
   // 发送消息后可能触发消息列表滚动事件；清除此前上拉留下的历史提示，避免误显示。
@@ -1675,10 +1783,10 @@ function requestReply(userText = '') {
   const previousStatus = [...history].reverse().find((message) => message.from === 'them' && message.status)?.status || null
   const historyForRequest = requestMessages.map((message) => ({
     role: message.from === 'me' ? 'user' : 'assistant',
-    content: `${message.type === 'image' && rememberedImages.has(message)
+    content: message.type === 'image' && rememberedImages.has(message)
       ? [{ type: 'text', text: message.text || '用户发送了一张图片。' }, { type: 'image_url', image_url: { url: message.imageData, detail: selectedImageQuality(chatId).detail } }]
       : message.type === 'forward' ? `（用户转发了${message.fromName}与其他人的聊天记录，内容如下，仅供你了解这些事，不要当成你自己说过的话）：\n${message.transcript}` :
-      message.type === 'text-image' ? `（发送文字图：${message.content}）` : message.type === 'file' ? `（发送文件：${message.fileName || '角色文档.txt'}；内容：${message.content}）` : message.type === 'transfer' ? `（发起转账：${message.amount}元；状态：${message.transferStatus || '待处理'}）` : message.type === 'voice' ? `（语音消息${message.transcript ? `；识别文字：${message.transcript}` : '；无识别文字'}）` : message.text}`
+      message.type === 'text-image' ? `（发送文字图：${message.content}）` : message.type === 'file' ? `（发送文件：${message.fileName || '角色文档.txt'}；内容：${message.content}）` : message.type === 'transfer' ? `（发起转账：${message.amount}元；状态：${message.transferStatus || '待处理'}）` : message.type === 'voice' ? `（语音消息${message.transcript ? `；识别文字：${message.transcript}` : '；无识别文字'}）` : message.text
   }))
   const pending = { controller: new AbortController(), promise: null }
   pendingReplies[chatId] = pending
@@ -1705,11 +1813,10 @@ function requestReply(userText = '') {
         if (pending.controller.signal.aborted) return
         const quotedMessage = replies[index].replyTo === null ? null : quoteCandidates[replies[index].replyTo] || null
         const reactionTarget = replies[index].reactionEmoji && replies[index].reactionTo !== null ? reactionCandidates[replies[index].reactionTo] : null
-        const translation = replies[index].type === 'text' && chatTranslationEnabled(chatId)
-          ? (replies[index].translation || await translateCharacterReply(replies[index].text, chatId, pending.controller))
-          : ''
-        const statusTranslation = replies[index].status && chatTranslationEnabled(chatId)
-          ? await translateStatusContent(replies[index].status, chatId, pending.controller)
+        // 译文已由主请求一并返回，这里不再发起额外的翻译调用
+        const translation = replies[index].type === 'text' && chatTranslationEnabled(chatId) ? (replies[index].translation || '') : ''
+        const statusTranslation = replies[index].status && chatTranslationEnabled(chatId) && replies[index].status.feeling_translation
+          ? { feeling: replies[index].status.feeling_translation }
           : null
         if (pending.controller.signal.aborted) return
         if (reactionTarget) {
@@ -1856,7 +1963,7 @@ async function requestGroupReply(chat) {
       content: message.from === 'me' ? messageRequestText(message, userName) : `${message.speaker || '成员'}：${messageRequestText(message, userName)}`,
     }))
   const pendingTransfer = history.filter((message) => message.from === 'me' && message.type === 'transfer' && message.transferStatus === '等待对方收款').at(-1)
-  const enabledEntries = chatConfig.value.preset.entries.filter((entry) => entry.enabled && entry.content.trim() && !entry.id.startsWith('api-'))
+  const enabledEntries = chatConfig.value.preset.entries.filter((entry) => entry.enabled && entry.content.trim() && !entry.id.startsWith('api-') && entry.scope !== 'phone')
   // 群聊记忆、群里更早的对话（超出最近窗口的部分），以及每位成员对用户的长期记忆和与用户单聊的近况
   const groupMemory = memoryLinesOf(longTermMemories.value[chatId], { userName, characterName: group.name, maxChars: MEMORY_BUDGET.group })
   const earlier = transcriptLines(history.slice(0, Math.max(0, history.length - memoryLimit)), {
@@ -1881,8 +1988,7 @@ async function requestGroupReply(chat) {
     groupMemory ? `【群聊记忆】\n${groupMemory}` : '',
     earlier ? `【群里更早的对话】\n${earlier}` : '',
     ...memberBlocks,
-    chatStyleBoost,
-    loreBlock(history.slice(-50).map((message) => messageRequestText(message, userName)), lorebookIdsOf(chatId)),
+    loreBlock(history.slice(-50).map((message) => messageRequestText(message, userName)), lorebookIdsOf(chatId), lorebookFolderIdsOf(chatId)),
   ].filter(Boolean)
   const pending = { controller: new AbortController(), promise: null }
   pendingReplies[chatId] = pending
@@ -2069,6 +2175,7 @@ onMounted(async () => {
   window.addEventListener('jyos-characters-updated', onCharactersUpdated)
   window.addEventListener('jyos-memories-updated', onMemoriesUpdated)
   chatMessages.value = savedMessages && typeof savedMessages === 'object' && !Array.isArray(savedMessages) ? savedMessages : {}
+  loadValue('jyos_reply_variants').then((value) => { replyVariants.value = value && typeof value === 'object' ? value : {} })
   chatHistoryReady.value = true
   const savedPresets = Array.isArray(savedChatConfig?.presets)
     ? savedChatConfig.presets.filter((preset) => typeof preset?.id === 'string' && preset.id && Array.isArray(preset.entries)).map(normalizeChatPreset)
@@ -2094,7 +2201,7 @@ onMounted(async () => {
               const savedEntries = savedChatConfig.preset.entries.filter((entry) => entry && typeof entry.id === 'string')
               const savedOrder = new Map(savedEntries.map((entry, index) => [entry.id, index]))
               const savedById = new Map(savedEntries.map((entry) => [entry.id, entry]))
-              const removedDefaultEntryIds = new Set(['alive-plus-plus', 'natural-message-segmentation', 'internet-meme-lore', 'chat-natural-flow', 'everyday-natural-replies', 'anti-vintage-ceo-romance', 'grounded-attractive-voice', 'modern-conversational-voice', 'distinctive-character-voice', 'anti-cliche-character-expression', 'behavior-guidelines', 'expression-freedom-protection', 'life-texture-grounding', 'life-reply-rhythm', 'life-conversational-habits', 'life-attention-and-memory', 'life-emotional-realism', 'life-initiative-and-pacing', 'life-anti-ooc-guard', 'character-craft-guide'])
+              const removedDefaultEntryIds = new Set(['character-reminder', 'reply-rules', 'alive-plus-plus', 'natural-message-segmentation', 'internet-meme-lore', 'chat-natural-flow', 'everyday-natural-replies', 'anti-vintage-ceo-romance', 'grounded-attractive-voice', 'modern-conversational-voice', 'distinctive-character-voice', 'anti-cliche-character-expression', 'behavior-guidelines', 'expression-freedom-protection', 'life-texture-grounding', 'life-reply-rhythm', 'life-conversational-habits', 'life-attention-and-memory', 'life-emotional-realism', 'life-initiative-and-pacing', 'life-anti-ooc-guard', 'character-craft-guide'])
               const customEntries = savedEntries.filter((entry) => !defaultChatPreset.entries.some((defaultEntry) => defaultEntry.id === entry.id) && !removedDefaultEntryIds.has(entry.id) && !['scenario', 'continuity', 'style', 'format', 'example', 'after'].includes(entry.id))
               return [
                 ...cloneConfig(defaultChatPreset.entries).map((entry) => {
@@ -2466,7 +2573,7 @@ async function generateMomentActivity({ automatic = false, includePosts = moment
     const requireMentionInteractions = context.requiredMentionInteractions.length > 0
     const momentsRoleplayFoundation = `【内置朋友圈角色演绎原则】每条朋友圈内容都要像该角色本人在当前平台、当前关系和当前时刻会写或会说的话，而不是通用社交文案、客服回复或套用人设标签。以每个角色自己的档案、近期聊天记忆（最近 80 条消息）、recentMessages及当前动态/评论线程为依据；严格区分角色记忆，不得把甲角色的经历、态度或语言习惯移植给乙角色。先理解内容的具体语境、发言对象、可见范围、角色知道什么以及当前互动目的，再决定是否发布/评论/回复及其语气；没有自然动机时可以不发、不互动。保持角色身份、关系、情绪与既往言行连续，变化必须有当前事件依据；不得凭空编造共同经历、私密信息、现实地点、聊天中未发生的承诺或用户心理。角色的年龄、阅历、智识、情商、教育与职业背景应体现在各自不同的观察、判断、词汇和表达成熟度中，不要把所有人写成幼稚斗嘴、低情商抬杠、故意惹人或油腻挑衅的同一种声音。玩笑、调情和暧昧不是默认互动；必须符合角色意图、关系与语境，尊重对方反馈，拒绝或不接玩笑后不得换说法继续。危险或边缘角色（如逃犯、杀手、杀人魔、病娇）的危险性是背景和气质，不应把其所有动态与互动写成反社会、变态失控或持续威胁。普通分歧、拒绝、玩笑或小失误不得自动触发伤害身体、杀害、报复、跟踪、绑架、惩罚或“你不想要舌头/手指了”“我打断你的腿”“不知死活”等同类恐吓、羞辱及暴力式调情；除非当前剧情明确进入相关冲突且用户主动要求描写。保留角色锋芒与危险感，应通过克制的戒备、敏锐判断、冷幽默、复杂原则、过往阴影或对自身冲动的控制等有层次的方式体现，强度与事件相称，不以暴力作为魅力、亲密或解决问题的默认方式。角色不满时可按人设表达异议、冷淡、设定非暴力界限或说明顾虑；用户明确不喜欢某种表达后，停止同类表达，不以近义说法规避。公开动态与评论尤其避免把私密威胁或占有欲包装成浪漫内容，并遵守可见范围与关系边界。动态可呈现角色独立生活和真实关注点，但只写有设定或上下文支撑的内容；角色也可以基于这些已知关注点主动发布近况、想法、兴趣、期待、烦恼或吐槽，让动态体现其持续的生活轨迹，而非只围绕用户或等待互动。主动分享不等于凭空编造：不得把未设定的经历、具体事件、地点或生活细节写成事实；资料不足时可表达稳定偏好、观察、观点或轻微情绪。评论针对原动态中的具体细节，回复针对对应一级评论且符合公开社交场景，不把私聊口吻、私密记忆或未公开关系细节暴露给无权看到的人。情绪与语气要符合公开/部分可见/私密范围及角色和发帖者的关系。只输出符合下列格式的 JSON，不输出分析。`
     const systemPrompt = momentsRoleplayFoundation + '\\n\\n' + (includePosts && momentsSettings.value.characterPosts && !requireMentionInteractions
-      ? '参考 contacts 中的角色资料、对应角色的 stableMemories/recentMessages 和朋友圈上下文，自行判断适合发布动态的角色。记忆仅用于相关时的连续性，不要把不同角色的记忆混用；朋友圈互动须严格依照目标动态及其评论线程，不得臆造未发生的聊天事实或把推测说成确定事实。输出 JSON：{"items":[{"characterName":"角色名称","kind":"post","postId":"","replyTo":null,"text":"动态正文"}]}。characterName 必须照抄 contacts 中的角色名称；最多 4 条，每条正文不超过 200 字。没有合适内容就返回 {"items":[]}。'
+      ? '参考 contacts 中的角色资料、对应角色的 stableMemories/recentMessages 和朋友圈上下文，自行判断适合发布动态的角色。记忆仅用于相关时的连续性，不要把不同角色的记忆混用；朋友圈互动须严格依照目标动态及其评论线程，不得臆造未发生的聊天事实或把推测说成确定事实。真实感要求：动态要像本人随手发的，不写成宣传或总结。长短随意，有的只有几个字，有的两三句；不要每条都写得完整漂亮。提到时间时参考 temporalContext 中的 timeOfDay 和日期，不写与之矛盾的时段。可以写一个具体的小细节（某样东西、一顿饭、路上的一件事），但只能取自角色档案、recentMessages 或已有动态，不凭空添加。不使用话题标签（#），不用“美好”“治愈”“感恩”这类结尾金句，表情的使用与角色档案一致。与 posts 中已有动态的句式、主题和开头保持不同。不得用“某人”“有人”“那个人”之类的说法指代用户，提到用户时用「你」或用户的称呼。输出 JSON：{"items":[{"characterName":"角色名称","kind":"post","postId":"","replyTo":null,"text":"动态正文"}]}。characterName 必须照抄 contacts 中的角色名称；最多 4 条，每条正文不超过 200 字。没有合适内容就返回 {"items":[]}。'
       : '参考 contacts 中的角色资料、对应角色的 stableMemories/recentMessages 和朋友圈上下文，选择适合互动的角色。记忆仅用于相关时的连续性，不要把不同角色的记忆混用；每条互动必须严格依照目标动态及其评论线程，不得臆造未发生的聊天事实，不相关记忆不要强行提及，存在歧义时宁可不互动。reply 只能指向目标动态中真实存在的一级评论，不能回复另一条回复。输出 JSON：{"items":[{"characterName":"角色名称或访客名称","kind":"comment","postId":"动态ID","replyTo":null,"text":"评论内容"}]}。回复时 kind 用 reply，replyTo 填目标一级评论 ID；评论时 kind 用 comment、replyTo 填 null。characterName 必须照抄 contacts 中的角色名称；访客开启时可写自然访客名并填写 authorName。requiredMentionInteractions 中的角色优先评论对应动态。最多 4 条，没有合适互动就返回 {"items":[]}。')
 
     const { response, data } = await requestMomentCompletion(preset, { model: preset.model, temperature: Number.isFinite(Number(chatConfig.value.preset.temperature)) ? Number(chatConfig.value.preset.temperature) : 1, stream: false, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: JSON.stringify(context) }] }, controller.signal)
@@ -3264,7 +3371,7 @@ function dismissFriendRequest(request) {
             <div class="message-row" :class="[message.from, { 'has-tail': isLastInRun(visibleMessageOffset + index), 'message-selected': selectedMessages.includes(visibleMessageOffset + index) }]" @pointerdown="!multiDeleteMode && startMessagePress(visibleMessageOffset + index, $event)" @pointerup="cancelMessagePress" @pointerleave="cancelMessagePress" @pointercancel="cancelMessagePress" @contextmenu.prevent="openMessageMenu(visibleMessageOffset + index, $event)" @click.capture="handleMessageSelectionClick(visibleMessageOffset + index, $event)" @click="suppressMessageClick($event)">
               <span v-if="message.from === 'them'" class="tiny-avatar" :class="{ 'avatar-placeholder': !speakerOf(message).avatarImage }" :style="{'--avatar-color': speakerOf(message).color}"><img v-if="speakerOf(message).avatarImage" :src="speakerOf(message).avatarImage" alt=""/><span v-else></span></span>
               <span v-else class="tiny-avatar user-tiny-avatar"><img v-if="activeUserAvatar" :src="activeUserAvatar" alt="我的头像"/><span v-else></span></span>
-              <div class="message-content-stack"><span v-if="isGroupId(activeChat.id) && message.from === 'them' && message.speaker" class="group-speaker-name">{{ message.speaker }}</span><div class="message-bubble-wrap"><template v-if="message.type === 'forward'"><div class="forward-card" :aria-label="`转发的聊天记录，来自${message.fromName}`"><span class="forward-card-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l6 6-6 6"/><path d="M4 11h11a5 5 0 0 1 5 5v3"/></svg>聊天记录</span><strong>来自 {{ message.fromName }}</strong><small>{{ (message.transcript || '').split('\n').length }} 条消息</small></div></template><template v-else-if="message.type === 'text-image'"><button type="button" class="text-image-card" :aria-label="`打开来自${message.from === 'me' ? '我' : speakerOf(message).name}的文字图`" @click.stop="polaroidPreview = { content: message.content, from: message.from }"><span class="text-image-body">{{ message.content }}</span></button></template>            <template v-else-if="message.type === 'system-instruction'"><div class="system-instruction-note"><span>系统指令</span>{{ message.content }}</div></template><template v-else-if="message.type === 'file'"><button type="button" class="document-file-card" @click.stop="documentPreview = message"><span class="document-file-icon">W</span><span class="document-file-copy"><strong>{{ message.fileName || '角色文档.txt' }}</strong><small>{{ message.content?.length || 0 }} 字符 · 点击查看</small></span><span class="document-file-arrow">›</span></button></template><template v-else-if="message.type === 'transfer'"><button type="button" class="transfer-card" :disabled="message.from === 'me'" @click.stop="message.from === 'them' && (transferActionDialog = visibleMessageOffset + index)"><span class="transfer-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.3-.9-1.2-1.5-2.5-1.5-1.5 0-2.6.8-2.6 1.9 0 2.6 5.2 1.3 5.2 3.9 0 1.1-1.1 1.9-2.6 1.9-1.3 0-2.3-.6-2.6-1.6M12 6.5v1.3M12 16.2v1.3"/></svg></span><span class="transfer-copy"><strong>{{ message.from === 'me' ? '我的转账' : '转账' }}</strong><b>¥{{ Number(message.amount).toFixed(2) }}</b><small>{{ message.transferStatus || (message.from === 'me' ? '等待对方收款' : '待处理') }}</small></span></button></template><template v-else-if="message.type === 'voice'"><div class="voice-bubble" :class="{ 'voice-bubble-outgoing': message.from === 'me' }"><div class="voice-message-card"><button type="button" class="voice-play-button" :aria-label="message.from === 'me' ? '播放我的语音' : '语音条'" :disabled="message.from === 'me' && !message.audioData && !message.audioUrl" @click.stop="playVoiceMessage(message, visibleMessageOffset + index)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><span class="voice-wave" :class="{ playing: playingVoiceIndex === visibleMessageOffset + index }" :style="{ '--voice-progress': `${playingVoiceIndex === visibleMessageOffset + index ? voiceProgress * 100 : 0}%` }" aria-hidden="true"><i v-for="bar in 18" :key="bar" :style="{ '--bar-height': `${8 + ((bar * 13) % 17)}px` }" /></span></div><Transition name="voice-transcript-expand"><p v-if="(message.from === 'me' && message.transcript) || (message.from === 'them' && expandedVoiceTranscript === visibleMessageOffset + index && message.transcript)" class="voice-transcript">{{ message.transcript }}<span v-if="message.from === 'them' && message.voiceDescription" class="voice-description">{{ message.voiceDescription.startsWith('（') ? message.voiceDescription : `（${message.voiceDescription}）` }}</span></p></Transition></div><p v-if="message.from === 'me' && message.voiceImpression" class="voice-impression">声音印象：{{ message.voiceImpression }}</p></template><template v-else-if="message.type === 'image'"><button type="button" class="image-message-card" @click.stop="imagePreview = message.imageData"><img :src="message.imageData" alt="用户发送的图片" /></button></template><template v-else><div class="message-bubble"><div v-if="message.replyTo" class="quoted-message"><strong>{{ message.replyTo.from === 'me' ? '我' : activeChat.name }}</strong><span>{{ message.replyTo.text }}</span></div><span class="message-text">{{ message.text }}</span><span v-if="message.translation" class="message-translation-inside" @click.stop="toggleMessageTranslation(message)">{{ message.translationVisible ? message.translation : '查看译文' }}</span><span v-if="normalizeReaction(message.reaction)" class="message-reaction" :class="{ 'character-reaction': message.from === 'them' }" :aria-label="`反应：${normalizeReaction(message.reaction)}`">{{ normalizeReaction(message.reaction) }}</span></div></template></div>
+              <div class="message-content-stack"><span v-if="isGroupId(activeChat.id) && message.from === 'them' && message.speaker" class="group-speaker-name">{{ message.speaker }}</span><div class="message-bubble-wrap"><template v-if="message.type === 'forward'"><div class="forward-card" :aria-label="`转发的聊天记录，来自${message.fromName}`"><span class="forward-card-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l6 6-6 6"/><path d="M4 11h11a5 5 0 0 1 5 5v3"/></svg>聊天记录</span><strong>来自 {{ message.fromName }}</strong><small>{{ (message.transcript || '').split('\n').length }} 条消息</small></div></template><template v-else-if="message.type === 'text-image'"><button type="button" class="text-image-card" :aria-label="`打开来自${message.from === 'me' ? '我' : speakerOf(message).name}的文字图`" @click.stop="polaroidPreview = { content: message.content, from: message.from }"><span class="text-image-body">{{ message.content }}</span></button></template>            <template v-else-if="message.type === 'system-instruction'"><div class="system-instruction-note"><span>系统指令</span>{{ message.content }}</div></template><template v-else-if="message.type === 'file'"><button type="button" class="document-file-card" @click.stop="documentPreview = message"><span class="document-file-icon">W</span><span class="document-file-copy"><strong>{{ message.fileName || '角色文档.txt' }}</strong><small>{{ message.content?.length || 0 }} 字符 · 点击查看</small></span><span class="document-file-arrow">›</span></button></template><template v-else-if="message.type === 'transfer'"><button type="button" class="transfer-card" :disabled="message.from === 'me'" @click.stop="message.from === 'them' && (transferActionDialog = visibleMessageOffset + index)"><span class="transfer-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.3-.9-1.2-1.5-2.5-1.5-1.5 0-2.6.8-2.6 1.9 0 2.6 5.2 1.3 5.2 3.9 0 1.1-1.1 1.9-2.6 1.9-1.3 0-2.3-.6-2.6-1.6M12 6.5v1.3M12 16.2v1.3"/></svg></span><span class="transfer-copy"><strong>{{ message.from === 'me' ? '我的转账' : '转账' }}</strong><b>¥{{ Number(message.amount).toFixed(2) }}</b><small>{{ message.transferStatus || (message.from === 'me' ? '等待对方收款' : '待处理') }}</small></span></button></template><template v-else-if="message.type === 'voice'"><div class="voice-bubble" :class="{ 'voice-bubble-outgoing': message.from === 'me', 'voice-bubble-playable': message.from === 'me' && (message.audioData || message.audioUrl) }" @click.stop="message.from === 'me' && playVoiceMessage(message, visibleMessageOffset + index)"><div class="voice-message-card"><button type="button" class="voice-play-button" :aria-label="message.from === 'me' ? '播放我的语音' : '语音条'" :disabled="message.from === 'me' && !message.audioData && !message.audioUrl" @click.stop="playVoiceMessage(message, visibleMessageOffset + index)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button><span class="voice-wave" :class="{ playing: playingVoiceIndex === visibleMessageOffset + index }" :style="{ '--voice-progress': `${playingVoiceIndex === visibleMessageOffset + index ? voiceProgress * 100 : 0}%` }" aria-hidden="true"><i v-for="bar in 18" :key="bar" :style="{ '--bar-height': `${8 + ((bar * 13) % 17)}px` }" /></span></div><Transition name="voice-transcript-expand"><p v-if="(message.from === 'me' && message.transcript) || (message.from === 'them' && expandedVoiceTranscript === visibleMessageOffset + index && message.transcript)" class="voice-transcript">{{ message.transcript }}<span v-if="message.from === 'them' && message.voiceDescription" class="voice-description">{{ message.voiceDescription.startsWith('（') ? message.voiceDescription : `（${message.voiceDescription}）` }}</span></p></Transition></div><p v-if="message.from === 'me' && message.voiceImpression" class="voice-impression">声音印象：{{ message.voiceImpression }}</p></template><template v-else-if="message.type === 'image'"><button type="button" class="image-message-card" @click.stop="imagePreview = message.imageData"><img :src="message.imageData" alt="用户发送的图片" /></button></template><template v-else><div class="message-bubble"><div v-if="message.replyTo" class="quoted-message"><strong>{{ message.replyTo.from === 'me' ? '我' : activeChat.name }}</strong><span>{{ message.replyTo.text }}</span></div><span class="message-text">{{ message.text }}</span><span v-if="message.translation" class="message-translation-inside" @click.stop="toggleMessageTranslation(message)">{{ message.translationVisible ? message.translation : '查看译文' }}</span><span v-if="normalizeReaction(message.reaction)" class="message-reaction" :class="{ 'character-reaction': message.from === 'them' }" :aria-label="`反应：${normalizeReaction(message.reaction)}`">{{ normalizeReaction(message.reaction) }}</span></div></template></div>
                 <time v-if="isLastInRun(index)" class="message-timestamp" :class="message.from">{{ messageTime(message) }}</time>
 
               </div>
@@ -3291,10 +3398,26 @@ function dismissFriendRequest(request) {
               </form>
             </div>
               <div v-if="attachmentOpen" class="attachment-inline"><section class="attachment-panel attachment-inline-panel" role="dialog" aria-modal="true" aria-label="更多功能" @click.stop><div class="attachment-handle" aria-hidden="true"></div><h2>更多功能</h2><div class="attachment-actions"><button type="button" @click="openComposerDialog('text-image')"><span class="attachment-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/></svg></span><span>文字图</span></button><button type="button" @click="openComposerDialog('transfer')"><span class="attachment-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 7.5 3.5 4 3.5-4M12 11.5v5M9 12h6M9 15h6"/></svg></span><span>转账</span></button><button type="button" @click="openForwardDialog"><span class="attachment-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l6 6-6 6"/><path d="M4 11h11a5 5 0 0 1 5 5v3"/></svg></span><span>转发聊天</span></button>
-<button type="button" @click="openSystemInstructionDialog"><span class="attachment-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span>系统指令</span></button></div></section></div>
+<button type="button" @click="openSystemInstructionDialog"><span class="attachment-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg></span><span>系统指令</span></button><button type="button" class="regen-action" aria-label="重回本轮回复，长按查看对照" title="重回；长按查看对照" @pointerdown="startRegenPress" @pointerup="endRegenPress" @pointerleave="endRegenPress" @pointercancel="endRegenPress" @contextmenu.prevent @click="onRegenClick"><span class="attachment-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg></span><span>重回</span></button></div></section></div>
         </section>
       </div>
     </transition>
+    <div v-if="replyVariantDialogOpen && activeChat" class="variant-backdrop" @click.self="replyVariantDialogOpen = false">
+      <section class="variant-sheet" role="dialog" aria-modal="true" aria-label="回复对照">
+        <header><h2>回复对照</h2><button type="button" aria-label="关闭" @click="replyVariantDialogOpen = false">×</button></header>
+        <p class="variant-hint">保留一条后，它会替换当前这一轮回复。被替换的回复也会存进这里，不会丢失。</p>
+        <div class="variant-current">
+          <span>当前回复</span>
+          <div class="variant-lines"><p v-for="(message, i) in currentReplyBatch" :key="`cur-${i}`">{{ message.text || '（非文字内容）' }}</p></div>
+        </div>
+        <div v-for="variant in replyVariantsOfActive" :key="variant.id" class="variant-card">
+          <span>{{ new Date(variant.createdAt).toLocaleString('zh-CN') }}</span>
+          <div class="variant-lines"><p v-for="(message, i) in variant.messages" :key="`${variant.id}-${i}`">{{ message.text || '（非文字内容）' }}</p></div>
+          <button type="button" @click="keepReplyVariant(variant.id)">保留这条</button>
+        </div>
+        <p v-if="!replyVariantsOfActive.length" class="variant-hint">还没有过去的回复。点「重回」生成新的一轮后，旧回复会出现在这里。</p>
+      </section>
+    </div>
     <transition name="contacts-fade">
       <section v-if="chatSettingsOpen && activeChat" class="chat-settings-page" aria-label="聊天设置">
         <header class="chat-settings-header">
@@ -3439,13 +3562,17 @@ function dismissFriendRequest(request) {
     <div v-if="lorebookPickerOpen" class="lorebook-picker-overlay" role="presentation" @click.self="lorebookPickerOpen = false">
       <section class="lorebook-picker" role="dialog" aria-modal="true" aria-label="绑定世界书">
         <header><strong>绑定世界书</strong><button type="button" aria-label="关闭" @click="lorebookPickerOpen = false">×</button></header>
-        <p>勾选后，这个聊天会注入所选世界书里的条目。</p>
+        <p>勾选后，这个聊天会注入所选世界书或文件夹里的条目。</p>
         <div class="lorebook-picker-list">
           <label v-for="book in lorebook.books" :key="book.id" class="lorebook-picker-row">
             <span>{{ book.name }}</span>
             <input type="checkbox" :checked="activeChat && lorebookIdsOf(activeChat.id).includes(book.id)" @change="toggleLorebookBinding(book.id)" />
           </label>
-          <p v-if="!lorebook.books.length" class="lorebook-picker-empty">还没有世界书，请先在「世界书」应用里新建。</p>
+          <label v-for="folder in lorebook.folders" :key="folder.id" class="lorebook-picker-row">
+            <span>文件夹 · {{ folder.name }}</span>
+            <input type="checkbox" :checked="activeChat && lorebookFolderIdsOf(activeChat.id).includes(folder.id)" @change="toggleLorebookFolderBinding(folder.id)" />
+          </label>
+          <p v-if="!lorebook.books.length && !lorebook.folders.length" class="lorebook-picker-empty">还没有世界书或文件夹，请先在「世界书」应用里新建。</p>
         </div>
       </section>
     </div>
@@ -4068,6 +4195,29 @@ function dismissFriendRequest(request) {
 :deep(.voice-bubble .voice-transcript){display:block;margin:0;padding:0;border:0;background:transparent;color:#8e8e93;font-size:11px;line-height:1.5}
 :deep(.voice-bubble .voice-description){display:block;margin-top:2px;color:#aeaeb2;font-size:10px}
 :deep(.voice-bubble-outgoing){align-self:flex-end}
+.regen-action{-webkit-touch-callout:none;user-select:none}
+.variant-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:rgba(0,0,0,.35)}
+.variant-sheet{width:min(100%,380px);max-height:calc(100dvh - 40px);overflow:auto;box-sizing:border-box;padding:18px;border-radius:18px;background:#f7f8fa;color:#2b2b2e}
+.variant-sheet header{display:flex;justify-content:space-between;align-items:center}
+.variant-sheet h2{margin:0;font-size:17px;font-weight:600}
+.variant-sheet header button{border:0;background:transparent;font-size:22px;color:#8e8e93;cursor:pointer}
+.variant-hint{margin:8px 0 12px;font-size:12px;color:#8e8e93;line-height:1.6}
+.variant-current,.variant-card{margin-top:10px;padding:12px;border-radius:14px;background:#fff}
+.variant-current{background:#eef6ff}
+.variant-current>span,.variant-card>span{font-size:11px;color:#8e8e93}
+.variant-lines p{margin:6px 0 0;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.variant-card button{margin-top:10px;width:100%;min-height:36px;border:0;border-radius:10px;background:#0099ff;color:#fff;font:inherit;font-size:14px;cursor:pointer}
+/* 语音气泡的小尾巴：去掉原来的黑色三角，改为半透明三角叠在圆形半透明卡片上 */
+:deep(.voice-bubble){position:relative;overflow:visible}
+:deep(.voice-bubble-playable){cursor:pointer}
+:deep(.voice-bubble)::before,:deep(.voice-bubble)::after{content:"";position:absolute;bottom:-2px;pointer-events:none}
+:deep(.voice-bubble)::before{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 1px 4px rgba(0,0,0,.06)}
+:deep(.voice-bubble)::after{width:10px;height:10px;background:rgba(255,255,255,.6);clip-path:polygon(0 0,100% 100%,0 100%)}
+:deep(.message-row.them .voice-bubble)::before{left:-11px;bottom:-8px}
+:deep(.message-row.them .voice-bubble)::after{left:-4px;bottom:0}
+:deep(.message-row.me .voice-bubble)::before{right:-11px;bottom:-8px;background:rgba(0,153,255,.22)}
+:deep(.message-row.me .voice-bubble)::after{right:-4px;bottom:0;background:rgba(0,153,255,.45);clip-path:polygon(100% 0,0 100%,100% 100%)}
+:deep(.message-row .message-bubble-wrap:has(.voice-bubble)){overflow:visible}
 
 .auto-status-interval{display:block;margin-top:6px;height:30px;padding:0 9px;border:1px solid #e8e7e3;border-radius:10px;background:#fff;color:#55565a;font:inherit;font-size:11px}
 .auto-status-interval:disabled{opacity:.4}

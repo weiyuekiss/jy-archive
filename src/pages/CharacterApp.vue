@@ -14,6 +14,8 @@ import { loadValue, saveValue } from '@/stores/db'
 import { phoneData } from '@/stores/phone'
 import WorldPanel from '@/components/WorldPanel.vue'
 import { generateCharacterBrief } from '@/components/pet/generateCharacterBrief'
+import { generateCharacterFromIdea } from '@/components/pet/generateCharacterFromIdea'
+import { startBackgroundJob, isJobRunning } from '@/stores/backgroundJobs'
 import { worldData, loadWorlds, worldOf } from '@/stores/worlds'
 import { apiSettings, getCurrentPreset } from '@/stores/settings'
 
@@ -21,6 +23,41 @@ import { apiSettings, getCurrentPreset } from '@/stores/settings'
 const worldPanelOpen = ref(false)
 const briefBusy = ref(false)
 const briefError = ref('')
+// AI 写角色：顶栏按钮打开弹层，生成的结果填入新建草稿，用户检查后再保存
+const aiWriteOpen = ref(false)
+const aiWriteIdea = ref('')
+const aiWriteError = ref('')
+// AI 写角色在后台进行：完成后结果存为待确认草稿（jyos_ai_character_drafts），弹窗提醒，
+// 用户之后打开新建页时自动填入，检查后再保存。界面不需要留着等待。
+const AI_CHARACTER_JOB = 'ai-character'
+const AI_CHARACTER_DRAFT_KEY = 'jyos_ai_character_drafts'
+async function runAiWrite() {
+  const idea = aiWriteIdea.value.trim()
+  if (!idea) return
+  if (isJobRunning(AI_CHARACTER_JOB)) { aiWriteError.value = '上一个角色还在后台生成中'; return }
+  const preset = getCurrentPreset()
+  if (!preset?.baseUrl?.trim() || !preset?.apiKey?.trim() || !preset?.model?.trim()) {
+    aiWriteError.value = '请先在设置里补全接口地址、模型和密钥'
+    return
+  }
+  const world = worldOf(currentMap.value?.worldId || '')
+  startBackgroundJob({
+    key: AI_CHARACTER_JOB,
+    label: 'AI 写角色',
+    run: (signal) => generateCharacterFromIdea({ preset, world, idea, signal }),
+    onSuccess: async (fields) => {
+      const pending = (await loadValue(AI_CHARACTER_DRAFT_KEY)) || []
+      pending.push({ id: `ai-${Date.now()}`, createdAt: Date.now(), fields })
+      await saveValue(AI_CHARACTER_DRAFT_KEY, pending)
+    },
+    successMessage: (fields) => `「${fields.name}」已生成，下次打开新建角色时会自动填入，检查后保存即可。`,
+  })
+  aiWriteOpen.value = false
+  aiWriteIdea.value = ''
+}
+function cancelAiWrite() {
+  aiWriteOpen.value = false
+}
 let briefController = null
 
 function openWorldPanel() {
@@ -322,7 +359,15 @@ onMounted(async () => {
   const draft = createDraft()
   builderDraft.value = draft
   try {
+    // 先算出 id 计数器，再分配草稿的 id。计数器、现存角色、以及仍留有聊天记录的 id 都算进去，取最大值 + 1
+    const savedCounter = Number(await loadValue(ID_COUNTER_KEY)) || 0
+    const savedChats = (await loadValue('jyos_chat_messages')) || {}
     const saved = await loadValue('jyos_characters')
+    const list = Array.isArray(saved) ? saved : []
+    const usedIds = [...list.map((character) => Number(character.id) || 0), ...Object.keys(savedChats).map((key) => Number(key) || 0)]
+    nextId = Math.max(savedCounter, Math.max(0, ...usedIds)) + 1
+    draft.id = nextId++
+    void saveValue(ID_COUNTER_KEY, nextId - 1)
     if (Array.isArray(saved)) {
       const homeData = await loadValue('jyos_archive_homes')
       const takenAccountIds = new Set(saved.map((character) => character.accountId).filter(Boolean))
@@ -331,11 +376,6 @@ onMounted(async () => {
         accountId: character.accountId || randomAccountId(takenAccountIds),
         avatarFrame: character.avatarFrame || homeData?.frames?.[character.id] || characterFrame(character)
       }))
-      // 取「已保存的计数器」和「现存最大 id + 1」中较大的值：删除角色后 id 不会回退，也兼容没有计数器的旧数据
-      const savedCounter = Number(await loadValue(ID_COUNTER_KEY)) || 0
-      nextId = Math.max(savedCounter + 1, Math.max(0, ...saved.map((character) => Number(character.id) || 0)) + 1)
-      if (draft.id < nextId) draft.id = nextId++
-      void saveValue(ID_COUNTER_KEY, nextId - 1)
     }
     const savedMaps = await loadValue(MAPS_KEY)
     if (savedMaps && typeof savedMaps === 'object') {
@@ -349,10 +389,21 @@ onMounted(async () => {
     syncMapsWithWorlds()
     // 把当前地图的角色位置同步到拖动代码使用的 wallPositions
     wallPositions.value = { ...ensureMapData(currentMapId.value).positions }
+    // 后台生成的角色草稿：取出最早的一条填入新建页的草稿，用户检查后保存
+    const pendingAi = (await loadValue(AI_CHARACTER_DRAFT_KEY)) || []
+    if (Array.isArray(pendingAi) && pendingAi.length) {
+      const [next, ...rest] = pendingAi
+      if (next?.fields) Object.assign(draft, next.fields, { id: draft.id })
+      await saveValue(AI_CHARACTER_DRAFT_KEY, rest)
+    }
+    // 数据加载完成后再定位一次：此时角色和贴纸已就绪，墙面也已挂载，进入页面就能看到内容
+    await nextTick()
+    resetWallView()
     const restored = await loadValue('jyos_character_builder_draft')
+    // 恢复上次未完成的草稿时保留本次分配的新 id，不能用草稿里保存的旧 id，否则可能复用已删除角色的 id 并继承其聊天记录
     if (restored && Number.isInteger(restored.id) && !characters.value.some((character) => character.id === restored.id)) {
-      Object.assign(draft, restored)
-      nextId = Math.max(nextId, restored.id + 1)
+      const { id: _savedId, ...rest } = restored
+      Object.assign(draft, rest)
     }
   } catch (error) {
     console.error('加载角色数据失败', error)
@@ -365,7 +416,6 @@ watch(builderDraft, (value) => {
 
 function createDraft() {
   const id = nextId++
-  void saveValue(ID_COUNTER_KEY, id)
   return { id,name: '', details: '', birthday: '', age: '', occupation: '', gender: '', language: '', avatar: '', avatarFrame: 'bunny', favorite: false, color: '#f1f1f1', worldId: '' }
 }
 
@@ -379,11 +429,24 @@ function createCharacter() {
   characters.value.push(savedCharacter)
   posterCharacter.value = savedCharacter
   builderDraft.value = createDraft()
+  void saveValue(ID_COUNTER_KEY, nextId - 1)
   return true
 }
 
-function openBuilder() {
+// 每次打开新建页都检查一次后台生成的待确认草稿：取出最早的一条填入当前草稿，并从队列里移除
+async function consumePendingAiDraft() {
+  const pending = (await loadValue(AI_CHARACTER_DRAFT_KEY)) || []
+  if (!Array.isArray(pending) || !pending.length) return false
+  const [next, ...rest] = pending
+  if (!next?.fields || !builderDraft.value) return false
+  Object.assign(builderDraft.value, next.fields, { id: builderDraft.value.id })
+  await saveValue(AI_CHARACTER_DRAFT_KEY, rest)
+  return true
+}
+
+async function openBuilder() {
   editDraft.value = null
+  await consumePendingAiDraft()
   view.value = 'builder'
 }
 
@@ -503,7 +566,7 @@ function stickerTilt(character) {
 function stickerStyle(character, index) {
   const spot = wallSpot(character, index)
   const active = dragging.value?.id === character.id
-  return { left: `${spot.x}%`, top: `${spot.y}%`, transform: `rotate(${stickerTilt(character)}deg)`, zIndex: active ? 10 : 1 }
+  return { left: `${spot.x}%`, top: `${spot.y}%`, rotate: `${stickerTilt(character)}deg`, zIndex: active ? 10 : 1 }
 }
 // 地图尺寸与缩放：WALL_BASE 为缩放 1 时地图相对墙面的倍数（比墙面大，因此可以平移），wallZoom 在此基础上再缩放
 const WALL_BASE = 2.2
@@ -610,7 +673,7 @@ function onBoardPointerMove(event) {
     wallPan.value = clampPan(pan, zoom)
     return
   }
-  if (wallPanStart && wallPointers.size === 1) {
+  if (wallPanStart && wallPointers.size === 1 && !pressStart) {
     wallPan.value = clampPan({ x: wallPanStart.pan.x + (event.clientX - wallPanStart.x), y: wallPanStart.pan.y + (event.clientY - wallPanStart.y) }, wallZoom.value)
     return
   }
@@ -655,6 +718,7 @@ function startDrag(event, character, index) {
   pressTimer = setTimeout(() => {
     dragging.value = { id: character.id, startX: pressStart.x, startY: pressStart.y, origX: spot.x, origY: spot.y, rect: board.getBoundingClientRect(), zoom: wallZoom.value, moved: false }
     pressStart = null
+    wallPanStart = null
     if (navigator.vibrate) navigator.vibrate(10)
   }, LONG_PRESS_MS)
 }
@@ -752,6 +816,18 @@ function selectDraftAvatar(event) {
 
 <template>
   <div class="character-app">
+    <div v-if="aiWriteOpen" class="ai-write-mask" @click.self="cancelAiWrite">
+      <section class="ai-write-card" role="dialog" aria-modal="true" aria-label="AI 写角色">
+        <h2>AI 写角色</h2>
+        <p class="ai-write-hint">描述你想要的角色，比如「一个在二手书店打工的慢性子女孩，嘴硬心软」。生成后会填进新建页，你可以逐项修改再保存。</p>
+        <textarea v-model="aiWriteIdea" rows="4" maxlength="400" placeholder="想要什么样的角色？"></textarea>
+        <p v-if="aiWriteError" class="ai-write-error">{{ aiWriteError }}</p>
+        <footer>
+          <button type="button" class="ai-write-cancel" @click="cancelAiWrite">取消</button>
+          <button type="button" class="ai-write-go" :disabled="!aiWriteIdea.trim()" @click="runAiWrite">生成</button>
+        </footer>
+      </section>
+    </div>
     <section v-if="view === 'desk'" class="wall-page" aria-label="角色贴纸墙">
       <header class="wall-topbar" aria-label="地图顶栏">
         <button type="button" class="wall-map-switch" :aria-expanded="mapMenuOpen" aria-label="切换地图" @click="mapMenuOpen = !mapMenuOpen">
@@ -759,6 +835,9 @@ function selectDraftAvatar(event) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="wall-topbar-actions">
+          <button type="button" class="wall-top-btn" aria-label="AI 写角色" title="AI 写角色" @click="aiWriteOpen = true; aiWriteError = ''">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>
+          </button>
           <button type="button" class="wall-top-btn" aria-label="贴纸" title="贴纸" @click="stickerPanelOpen = true">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v5.5H20.5"/></svg>
           </button>
@@ -804,12 +883,12 @@ function selectDraftAvatar(event) {
           :class="{ dragging: dragging?.id === character.id }"
           :style="stickerStyle(character, index)"
           :aria-label="`${character.name}，拖动可调整位置，点击打开档案`"
-          @pointerdown.prevent="startDrag($event, character, index)"
+          @pointerdown.prevent="startDrag($event, character, index)" @contextmenu.prevent @dragstart.prevent
         >
           <span class="wall-no" aria-hidden="true">No.{{ String(index + 1).padStart(2, '0') }}</span>
           <span class="wall-tape" :class="{ 'wall-tape-b': index % 2 === 1 }" aria-hidden="true"></span>
           <span class="wall-photo">
-            <img v-if="character.avatar" :src="character.avatar" :alt="character.name"/>
+            <img v-if="character.avatar" :src="character.avatar" :alt="character.name" draggable="false" @contextmenu.prevent />
             <span v-else class="wall-initial">{{ (character.name || '？').slice(0, 1) }}</span>
           </span>
           <span class="wall-name">{{ character.name }}</span>
@@ -1274,18 +1353,29 @@ button,input{font:inherit}.masthead{height:57px;flex:none;display:grid;grid-temp
 .wall-sheet-primary:disabled{opacity:.35;cursor:not-allowed}
 .wall-sheet-hint{margin:10px 0 0;font-size:12px;color:#8e8e93;line-height:1.5}
 
-.wall-sticker{position:absolute;width:clamp(354px,69vw,450px);padding:9px 9px 14px;border:0;border-radius:2px;background:#fdfcfa;color:#2b2822;box-shadow:0 1px 2px rgba(60,45,30,.07),0 3px 8px rgba(60,45,30,.08);font:inherit;text-align:center;cursor:grab;user-select:none;touch-action:none;transition:box-shadow .2s}
+.ai-write-mask{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:rgba(0,0,0,.35)}
+.ai-write-card{width:min(100%,360px);box-sizing:border-box;padding:18px;border-radius:16px;background:#fbfaf7;color:#2b2822}
+.ai-write-card h2{margin:0 0 8px;font-size:17px;font-weight:600}
+.ai-write-hint{margin:0 0 10px;font-size:13px;line-height:1.6;color:#7a746b}
+.ai-write-card textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #e0dbd2;border-radius:10px;background:#fff;font:inherit;font-size:14px;line-height:1.6;resize:none}
+.ai-write-error{margin:8px 0 0;font-size:13px;color:#c0392b}
+.ai-write-card footer{display:flex;gap:10px;margin-top:14px}
+.ai-write-card footer button{flex:1;min-height:40px;border:0;border-radius:10px;font:inherit;font-size:14px;cursor:pointer}
+.ai-write-cancel{background:#e5e8ec;color:#3c3c43}
+.ai-write-go{background:#2b2822;color:#fff}
+.ai-write-go:disabled{opacity:.45;cursor:default}
+.wall-sticker{position:absolute;width:clamp(240px,46vw,300px);padding:9px 9px 14px;border:0;border-radius:2px;background:#fdfcfa;color:#2b2822;box-shadow:0 1px 2px rgba(60,45,30,.07),0 3px 8px rgba(60,45,30,.08);font:inherit;text-align:center;cursor:grab;user-select:none;touch-action:none;transition:box-shadow .2s}
 .wall-sticker:hover{box-shadow:0 1px 3px rgba(60,45,30,.09),0 5px 12px rgba(60,45,30,.10)}
 .wall-sticker.dragging{cursor:grabbing;box-shadow:0 2px 4px rgba(60,45,30,.10),0 8px 16px rgba(60,45,30,.12)}
 .wall-sticker:focus-visible{outline:2px solid #2b2822;outline-offset:3px}
 .wall-tape{position:absolute;top:-10px;left:50%;width:58px;height:19px;transform:translateX(-50%) rotate(-4deg);background:rgba(240,232,205,.78);box-shadow:0 1px 1px rgba(0,0,0,.06);clip-path:polygon(0 8%,6% 0,12% 8%,18% 0,100% 0,100% 100%,0 100%)}
 .wall-tape-b{left:auto;right:-14px;top:12px;width:46px;height:16px;transform:rotate(38deg);background:rgba(214,232,238,.8)}
 .wall-no{position:absolute;z-index:1;top:5px;left:7px;font-family:ui-monospace,Menlo,monospace;font-size:8px;letter-spacing:.08em;color:#8e8e93}
-.wall-photo{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:2/1;overflow:hidden;background:#e9e4dc}
+.wall-photo{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/4;overflow:hidden;background:#e9e4dc}
 .wall-photo img{width:100%;height:100%;object-fit:cover;pointer-events:none;filter:saturate(.92) contrast(1.02)}
 .wall-initial{font-family:Georgia,"Songti SC",serif;font-size:36px;color:#9b9180}
 .wall-name{display:block;margin-top:9px;font-family:Georgia,"Songti SC",serif;font-size:13px;letter-spacing:.04em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-@media(max-width:430px){.wall-sticker{width:min(120vw,384px)}}
+@media(max-width:430px){.wall-sticker{width:min(60vw,260px)}}
 /* 角度调整条：贴在底栏上方，白色半透明磨砂 */
 .wall-tilt-bar{position:absolute;z-index:6;left:50%;bottom:calc(env(safe-area-inset-bottom) + 78px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(calc(100% - 28px),420px);box-sizing:border-box;padding:10px 14px;border-radius:999px;background:rgba(255,255,255,.78);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 6px 20px rgba(0,0,0,.10)}
 .wall-tilt-hint{flex:none;font-size:12px;color:#8e8e93;white-space:nowrap}
@@ -1293,6 +1383,7 @@ button,input{font:inherit}.masthead{height:57px;flex:none;display:grid;grid-temp
 .wall-tilt-value{flex:none;min-width:38px;text-align:right;font-size:12px;font-weight:600;color:#1c1c1e;font-variant-numeric:tabular-nums}
 .wall-tilt-done{flex:none;height:30px;padding:0 12px;border:0;border-radius:999px;background:#1c1c1e;color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 /* 点按贴纸时不要浏览器默认的蓝色高亮 */
+.character-app .wall-sticker:active{transform:none!important;filter:none!important;box-shadow:0 2px 6px rgba(0,0,0,.05),0 8px 16px rgba(0,0,0,.06)!important}
 .wall-sticker,.wall-note,.wall-photo{-webkit-tap-highlight-color:transparent;outline:none}
 .wall-top-btn.on{background:#1c1c1e;color:#fff}
 /* 贴纸上的触摸手势交给地图画布：划动即平移地图，长按才拖动贴纸，点按打开档案 */
@@ -1304,10 +1395,9 @@ button,input{font:inherit}.masthead{height:57px;flex:none;display:grid;grid-temp
 .wall-sticker{padding:10px 10px 12px;border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.05)}
 .wall-sticker:hover{box-shadow:0 2px 4px rgba(0,0,0,.08),0 8px 18px rgba(0,0,0,.08)}
 .wall-sticker.dragging{box-shadow:0 4px 8px rgba(0,0,0,.10),0 12px 24px rgba(0,0,0,.12)}
-.wall-sticker::after{content:"";display:block;height:14px;margin-top:9px;background:repeating-linear-gradient(90deg,#1c1c1e 0 1.5px,transparent 1.5px 3px,#1c1c1e 3px 4px,transparent 4px 6px,#1c1c1e 6px 8px,transparent 8px 9px)}
 .wall-no{color:#8e8e93;font-size:9px}
 /* 贴纸相片：宽高 2:1，白色纸边，轻微纸张质感，与档案卡一致的小圆角 */
-.wall-photo{width:100%;aspect-ratio:2/1;border-radius:3px;background:#f3f1ec;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05),inset 0 0 0 6px #fff,0 1px 2px rgba(0,0,0,.08)}
+.wall-photo{width:100%;aspect-ratio:3/4;border-radius:3px;background:#f3f1ec;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05),inset 0 0 0 6px #fff,0 1px 2px rgba(0,0,0,.08)}
 .wall-photo::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:3px;background:linear-gradient(135deg,rgba(255,255,255,.35),rgba(0,0,0,.03));mix-blend-mode:multiply}
 .wall-initial{font-size:32px;color:#8e8e93}
 .wall-name{margin-top:8px;font-size:13px;font-weight:600;color:#1c1c1e;letter-spacing:0}

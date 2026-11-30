@@ -80,11 +80,11 @@ function showPhoneNotice(next) {
 }
 
 // 生成整台手机（首次）：必须拿到 4 位开机密码
-export async function startFullGenerate({ preset, character, chatContext = '', userName = '' }) {
+export async function startFullGenerate({ preset, character, chatContext = '', userName = '', presetEntries = [] }) {
   if (isPhoneBusy(character.id, 'full')) return
   const controller = beginJob(character.id, 'full', 'full')
   try {
-    const result = await generatePhoneContent({ preset, character, signal: controller.signal, chatContext, userName })
+    const result = await generatePhoneContent({ preset, character, signal: controller.signal, chatContext, userName, presetEntries })
     if (!result.passcode) {
       throw withRaw(new Error('模型没有给出 4 位数字的开机密码，请重试'), JSON.stringify(result.items.slice(0, 20), null, 2))
     }
@@ -101,13 +101,13 @@ export async function startFullGenerate({ preset, character, chatContext = '', u
 
 // 刷新单个应用：只发这一个分组的请求，只更新这个应用的内容。
 // 同一应用正在刷新时不重复发送；其他应用不受影响，可以同时刷新。
-export async function startRefreshGroup({ preset, character, groupKey, chatContext = '', userName = '' }) {
+export async function startRefreshGroup({ preset, character, groupKey, chatContext = '', userName = '', presetEntries = [] }) {
   const group = REFRESH_GROUPS.find((item) => item.key === groupKey)
   if (!group) throw new Error(`未知的应用刷新分组：${groupKey}`)
   if (isPhoneBusy(character.id, groupKey)) return
   const controller = beginJob(character.id, groupKey, 'refresh')
   try {
-    const result = await generatePhoneContent({ preset, character, signal: controller.signal, onlyType: group.key, chatContext, userName })
+    const result = await generatePhoneContent({ preset, character, signal: controller.signal, onlyType: group.key, chatContext, userName, presetEntries })
     const fresh = result.items.filter((item) => group.types.includes(item.type))
     if (!fresh.length) {
       throw withRaw(new Error(`没有返回${group.label}内容`), JSON.stringify(result.items.slice(0, 20), null, 2))
