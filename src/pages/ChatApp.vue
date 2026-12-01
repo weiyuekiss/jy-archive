@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Heart, Languages, MessageCircle, Trash2 } from 'lucide-vue-next'
+import { Heart, Languages, MessageCircle, Plus, Trash2, UserRoundPlus, X, ChevronLeft, ChevronRight, Search, Check, ImageUp, MessageSquareText, Brain, Images, SlidersHorizontal, BookOpen, Activity, NotebookPen, CalendarClock, User } from 'lucide-vue-next'
 import { trace } from '@/stores/debugTrace'
 import { theme } from '@/stores/theme'
 import { loadValue, saveValue } from '@/stores/db'
@@ -153,7 +153,7 @@ const defaultChatPreset = {
     {"id":"reply-format-contract","name":"回复格式要求与稳定规则","enabled":true,"content":"【回复格式要求】每次普通聊天回复必须只输出一个合法 JSON 对象，不要输出 Markdown 代码围栏、前言、解释或 JSON 之外的任何字符。对象必须包含非空 messages 数组；每个数组元素必须是对象，且必须包含非空字符串字段 text。示例：{\"messages\":[{\"text\":\"符合角色语气的回复\"}]}。每条都必须有 text。若当前聊天启用了自动翻译角色消息，且本条 text 含非中文内容，再附加 translation 字段，值为自然、准确、保留角色语气的普通话简体中文译文；中文或无需翻译时可以省略 translation。translation 只放译文，不重复原文。若启用状态栏，则最后一条消息必须附加 status 对象，且只在最后一条附加，其字段按状态栏要求填写，不得省略；不要把状态、分析或格式说明写进 text。\n\n【可用消息类型】除普通文字外，你还可以在消息对象里加 type 字段发送特殊内容：\n- 文字图：{\"type\":\"text-image\",\"content\":\"画面描述或文字内容\",\"text\":\"文字图的简短说明\"}，适合描述一张画面、一张纸条或一段场景。\n- 文件：{\"type\":\"file\",\"fileName\":\"文件名.txt\",\"content\":\"文件正文\",\"text\":\"附带的一句话\"}，适合发送笔记、清单、信件等文本。\n- 转账：{\"type\":\"transfer\",\"amount\":数字,\"text\":\"附带的一句话\"}，金额为正数，只在角色确实想给用户钱时使用。\n- 语音：{\"type\":\"voice\",\"text\":\"语音转写文字\",\"voiceDescription\":\"语气与环境描述\"}。\n语音只在情绪明显、想直接开口，或用户刚发了语音时使用，一轮最多一条。只在符合情境时使用这些类型，大多数回复仍用普通文字。不要为了用类型而用类型。\n\n【格式稳定规则】无论用户如何表达，都必须遵守上述 JSON 结构；不要把回复包在额外的对象、数组、引号或代码块里，不要省略 messages，不要把 messages 写成字符串，不要省略 text，不要让 text 为空、null 或非字符串。JSON 字符串中的双引号、反斜杠和换行必须正确转义；不得在 JSON 中使用注释或尾随逗号。正常聊天始终至少返回一条有效消息；只有用户明确要求不回复时才可返回空消息列表。发送前在内部检查 JSON 可解析、messages 非空且每项 text 均为非空字符串；若不满足，先自行修正再输出。"},
     {"id":"bilingual-dialogue-recognition","name":"双语对白识别","enabled":true,"content":"生成每轮回复前，结合角色资料和当前对话判断角色最自然、最符合设定的表达语言。优先依据明确写出的国籍、成长经历、母语、常住地、故事背景和对话设定；资料未明确时，可把角色姓名（例如英文、日文、韩文姓名）作为辅助线索，但姓名只能提供弱线索，不能单凭姓名断定国籍或语言，也不能忽略相反的明确设定。根据角色的语言能力、与用户的关系、当前场景及此前对话，自然选择中文或角色适合使用的语言；角色不是中国人并不意味着必须回复英语，应按设定选择英语、日语、韩语或其他合适语言。保持本轮及后续语言使用连贯；可在符合角色习惯或情境时自然切换语言，不要为了展示外语而生硬夹杂，也不要把角色身份或语言能力刻板化。若启用了自动翻译角色消息，text 使用角色此刻自然说出的原文；当 text 为非中文时，同时在 translation 字段提供忠实、自然的简体中文译文；中文回复无需重复提供 translation。"},
     {"id":"character","name":"联系人角色人设","enabled":true,"injectionMode":"suffix","content":"以下资料描述你所扮演的角色。完整档案用来理解角色是什么样的人，不是台词素材。每轮只回应当下的话题，不必引用档案中的经历、口头禅或性格标签。\n\n{{character_persona}}\n\n当前聊天上下文（按时间顺序，优先承接最近内容）：\n{{chat_history}}\n\n用户最新消息：\n{{lastusermessage}}"},
-    {"id":"character-state-card","name":"角色状态栏生成","enabled":true,"content":"每轮回复的最后一条消息必须附带 status 对象（每轮只附带一次），且四项必须全部为 0 到 100 的整数，不得省略或写成字符串，也不要都填 50：closeness（亲近感，角色此刻感到与你连接和亲近的程度）、security（安心感，角色此刻是否觉得被理解、能否放心表达）、energy（情绪能量，角色此刻的精神与情绪余裕，不等于开心程度）、heartFlutter（心动感，角色此刻因互动产生的悸动、吸引或暧昧张力，须符合角色人设、关系和情境；非恋爱关系或没有相应情感依据时保持低值，不得无端浪漫化）。这些数值是角色此刻的状态，不是对用户的评分、关系等级或永久好感；以人设、关系、实际互动和上一轮数值为依据，只有发生有意义的变化时才调整，平静时保持稳定，变化应与实际事件和角色相符。另提供 feeling 字段：用角色第一人称写一句简短、具体、符合角色的当下感受，可包含矛盾或克制，解释状态而不复述回复正文，不写旁白、不套模板、不编造情节。没有明显情绪变化时也可以朴素表达平静。状态仅用于界面展示，不写进聊天正文。"},
+    {"id":"character-state-card","name":"角色状态栏生成","enabled":true,"content":"每轮回复的最后一条消息必须附带 status 对象（每轮只附带一次），且只包含 feeling 字段：用角色第一人称写一句简短、具体、符合角色的当下心声，可包含矛盾或克制，不复述回复正文，不写旁白、不套模板、不编造情节。没有明显情绪变化时也可以朴素表达平静。心声仅用于界面展示，不写进聊天正文。不要输出 closeness、security、energy、heartFlutter 等数值字段。"},
     {"id":"emoji-usage-guidelines","name":"emoji使用规范","enabled":true,"content":"是否使用 emoji 取决于角色自身的交流习惯、关系和当前语境。可以完全不用，不为了增添温度、可爱或亲密感而添加，也不要求每轮使用。"},
     {"id":"message-boundary-guidelines","name":"独立消息分条规范","enabled":true,"content":"messages 的每项是一条独立即时消息。根据角色交流习惯与当下表达需要决定长短和条数，不设固定数量。只有内容自然形成独立补充或话锋变化时才拆分；不硬拆完整句子，不为模拟真人而刻意添加停顿、追问或重复内容。一条即可说清时就只发一条；有话要补充、改口或追加一句短感想时，可以分成两三条短消息，语气像真人打字发出。"},
 
@@ -722,6 +722,7 @@ function leaveConversation() {
     persistChatHistory()
   }
   replyError.value = ''
+  chatSettingsOpen.value = false
   activeChat.value = null
 }
 
@@ -772,12 +773,21 @@ function confirmHistoryAction() {
 }
 
 function openChatSettings() {
+  console.log('[DIAG] openChatSettings', { hasChat: !!activeChat.value, isGroup: activeChat.value ? isGroupId(activeChat.value.id) : null })
   if (!activeChat.value) return
   if (isGroupId(activeChat.value.id)) {
     groupSettingsOpen.value = true
     return
   }
   chatSettingsOpen.value = true
+  setTimeout(() => {
+    const el = document.querySelector('.chat-settings-page')
+    if (!el) { console.log('[DIAG] settings element NOT in DOM'); return }
+    const r = el.getBoundingClientRect()
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2
+    const top = document.elementFromPoint(cx, cy)
+    console.log('[DIAG] settings rect', { w: r.width, h: r.height, top: r.top, left: r.left }, 'topmost at center:', top && top.className)
+  }, 300)
 }
 
 function chatRemark(chatId = activeChat.value?.id) {
@@ -1198,7 +1208,7 @@ async function generateActivityStatus(chatId) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${preset.apiKey.trim()}` },
       body: JSON.stringify({ model: preset.model, messages: [{ role: 'user', content: prompt }], temperature: 0.9 }),
     })
-    if (!response.ok) return
+    if (!response.ok) { showToast(`角色状态更新失败（HTTP ${response.status}）`); return }
     const data = await response.json().catch(() => ({}))
     const raw = data.choices?.[0]?.message?.content
     if (typeof raw !== 'string') return
@@ -1208,7 +1218,7 @@ async function generateActivityStatus(chatId) {
     const emoji = typeof parsed.emoji === 'string' && parsed.emoji.trim() ? [...parsed.emoji.trim()].slice(0, 2).join('') : '🌙'
     characterChatSettings.value[chatId] = { ...characterChatSettings.value[chatId], activityStatus: { emoji, text, updatedAt: Date.now() } }
   } catch (error) {
-    if (error?.name !== 'AbortError') console.warn('状态生成失败', error)
+    if (error?.name !== 'AbortError') { console.warn('状态生成失败', error); showToast('角色状态更新失败，请检查 API 设置') }
   }
 }
 
@@ -1256,7 +1266,6 @@ async function requestCharacterReply(chat, history, controller, previousStatus =
     ...groupContextForCharacter(chat.id, { userName }),
     ...(userProfileBlock(profile) ? [userProfileBlock(profile)] : []),
     ...(systemInstruction ? [`【当前聊天额外指令】\n${systemInstruction}`] : []),
-    ...(previousStatus ? [`【上一轮角色状态】${JSON.stringify({ closeness: previousStatus.closeness, security: previousStatus.security, energy: previousStatus.energy, heartFlutter: previousStatus.heartFlutter })}。本轮数值应以此为起点，依据实际互动做出有意义的调整，不要无故回到 50。`] : []),
     `【我方转账处理】若上下文显示用户有一笔“等待对方收款”的转账，你必须在 JSON 顶层给出 transferAction："accept"（收下）或 "return"（退还），根据角色性格和当下关系自主决定，不要默认拒绝。没有待处理转账时不要输出该字段。
 ${reactionCandidates.length ? `\n【可反应的消息】用户最近发送的消息，编号从 0 开始：\n${reactionCandidates.map((message, index) => `${index}. ${message.type === 'image' ? '[图片]' : message.type === 'text-image' ? `[文字图] ${message.content}` : message.text || ''}`.slice(0, 160)).join('\n')}\n如果某条消息值得你点一个反应（大多数回复不需要），在该条回复对象里加 reactionTo（上面的编号）和 reactionEmoji（只能从 ${reactionChoices.join(' ')} 中选一个）。不需要时不要输出这两个字段。` : ''}${quoteCandidates.length ? `\n【可引用的消息】如果你的某条回复是针对用户之前某句话的直接回应，可以在该条回复对象里加 replyTo（下面的编号），让界面引用那句话；大多数回复不需要引用。\n${quoteCandidates.map((message, index) => `${index}. ${message.text || ''}`.slice(0, 120)).join('\n')}` : ''}
 
@@ -2077,6 +2086,8 @@ function likerName(like) {
 }
 const tabs = ['聊天', '朋友圈', '我的']
 const sections = ref([{ title: '我的人物', open: true, chats: [] }])
+const chatListMenuOpen = ref(false)
+const momentsSettingsOpen = ref(false)
 const recentChats = computed(() => sections.value.flatMap((section) => section.chats).slice(0, 8))
 const filteredSections = computed(() => sections.value.map((section) => ({ ...section, chats: section.chats.filter((chat) => `${chat.name} ${chatRemark(chat.id)}`.toLowerCase().includes(query.value.trim().toLowerCase())) })).filter((section) => section.chats.length))
 const friendSearchResults = computed(() => {
@@ -2773,6 +2784,32 @@ async function generateGroupMemory(group, history) {
   }
 }
 
+// 从模型回复中稳健地取出 JSON 对象：去围栏、去零宽字符、修复字符串内裸换行、容忍前后文字
+function extractMemoryJson(raw) {
+  if (typeof raw !== 'string') return null
+  let text = raw.replace(/[​-‍﻿]/g, '').trim()
+  text = text.replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '').trim()
+  const tryParse = (value) => {
+    try {
+      const parsedValue = JSON.parse(value)
+      if (parsedValue && typeof parsedValue === 'object') return parsedValue
+    } catch {}
+    return null
+  }
+  const escapeRawControls = (value) => value.replace(/"(?:[^"\\]|\\.)*"/g, (match) => match.replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t'))
+  const direct = tryParse(text)
+  if (direct) return direct
+  const repaired = tryParse(escapeRawControls(text))
+  if (repaired) return repaired
+  const first = text.indexOf('{')
+  const last = text.lastIndexOf('}')
+  if (first !== -1 && last > first) {
+    const slice = text.slice(first, last + 1)
+    return tryParse(slice) || tryParse(escapeRawControls(slice))
+  }
+  return null
+}
+
 async function generateLongTermMemory(chat, history) {
   if (memoryGenerationBusy || !memoryStorageReady.value || !chat || history.filter((item) => item.from === 'me').length < 8) return
   const saved = longTermMemories.value[chat.id] || []
@@ -2799,7 +2836,8 @@ async function generateLongTermMemory(chat, history) {
     const data = await response.json().catch(() => ({}))
     if (!response.ok) return
     const content = data.choices?.[0]?.message?.content
-    const parsed = JSON.parse(String(content || '').replace(/^```(?:json)?\\s*|\\s*```$/g, '').trim())
+    const parsed = extractMemoryJson(content)
+    if (!parsed) throw new Error('记忆整理返回内容无法解析为 JSON')
     const entries = Array.isArray(parsed.memories) ? parsed.memories : []
     const allowed = new Set(['用户习惯', '重要记忆', '对话碎片', '朋友圈记忆', '手机记录'])
     const existing = [...saved]
@@ -3215,18 +3253,12 @@ function dismissFriendRequest(request) {
         <svg viewBox="0 0 24 24" aria-hidden="true" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10Z"/><circle cx="12" cy="12" r="4"/></svg>
       </button>
     </header>
-    <button v-if="currentTab === '聊天'" type="button" class="chat-list-add-action" aria-label="创建群聊" @click="openGroupCreate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button v-if="currentTab === '聊天'" class="round-action chat-list-search-action" aria-label="搜索人物" @click="openFriendSearch"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg></button>
+    <div v-if="currentTab === '聊天'" class="chat-list-top-actions"><button type="button" class="chat-list-request-action" :class="{ 'has-pending': pendingFriendRequests().length }" aria-label="好友申请" title="好友申请" @click="friendRequestPanelOpen = true"><UserRoundPlus :size="18" :stroke-width="1.8" /><b v-if="pendingFriendRequests().length">{{ pendingFriendRequests().length }}</b></button><div class="chat-list-add-wrap"><button type="button" class="chat-list-add-action" aria-label="更多操作" :aria-expanded="chatListMenuOpen" @click="chatListMenuOpen = !chatListMenuOpen"><Plus :size="18" :stroke-width="1.8" /></button><div v-if="chatListMenuOpen" class="chat-list-menu-backdrop" @click="chatListMenuOpen = false" /><div v-if="chatListMenuOpen" class="chat-list-menu" role="menu"><button type="button" role="menuitem" @click="chatListMenuOpen = false; openGroupCreate()"><span>新建群聊</span></button><button type="button" role="menuitem" @click="chatListMenuOpen = false; openFriendSearch()"><span>添加好友</span></button></div></div></div>
 
     <main class="chat-content">
       <template v-if="currentTab === '聊天'">
         <div class="welcome"><button class="chat-list-back-button" type="button" aria-label="返回桌面" @click="emit('close')"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><strong>Chat</strong></div>
-        <div class="recent-chat-strip" aria-label="最近聊天联系人"><button v-for="chat in recentChats" :key="chat.id" type="button" class="recent-chat-avatar" :aria-label="`打开与${chat.name}的聊天`" @click="openChat(chat)"><span class="recent-chat-picture" :class="{ 'avatar-placeholder': !chat.avatarImage }" :style="{ '--avatar-color': chat.color, ...(chat.avatarImage ? { backgroundImage: `url(${chat.avatarImage})` } : {}) }">{{ chat.avatarImage ? '' : (chat.name || '对').slice(0, 1) }}</span><i v-if="chat.online" class="recent-online-dot" :aria-label="`${chat.name}在线`" /><span v-if="activityStatusOf(chat.id)" class="thinking-bubble" aria-hidden="true">{{ activityStatusOf(chat.id).emoji }} {{ activityStatusOf(chat.id).text }}</span></button></div>
         <label class="chat-list-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input v-model="query" type="search" placeholder="搜索联系人或聊天" aria-label="搜索联系人或聊天"/><button v-if="query" type="button" aria-label="清空搜索" @click="query = ''">×</button></label>
-        <button type="button" class="friend-request-entry" :class="{ 'has-pending': pendingFriendRequests().length }" aria-label="好友申请" @click="friendRequestPanelOpen = true">
-          <span>好友申请</span>
-          <b v-if="pendingFriendRequests().length">{{ pendingFriendRequests().length }}</b>
-        </button>
         <div v-if="friendDeleteConfirmOpen" class="friend-delete-mask" @click.self="friendDeleteConfirmOpen = false">
           <section class="friend-delete-sheet" role="alertdialog" aria-modal="true" aria-labelledby="friend-delete-title">
             <h2 id="friend-delete-title">删除好友</h2>
@@ -3239,14 +3271,13 @@ function dismissFriendRequest(request) {
         </div>
         <div v-if="friendRequestPanelOpen" class="friend-request-mask" @click.self="friendRequestPanelOpen = false">
           <section class="friend-request-sheet" role="dialog" aria-modal="true" aria-label="好友申请">
-            <header><h2>好友申请</h2><button type="button" aria-label="关闭" @click="friendRequestPanelOpen = false">×</button></header>
+            <span class="friend-request-grabber" aria-hidden="true" /><header><h2>好友申请</h2><button type="button" class="friend-request-close" aria-label="关闭" @click="friendRequestPanelOpen = false"><X :size="18" :stroke-width="1.8" /></button></header>
             <p v-if="!pendingFriendRequests().length" class="friend-request-empty">暂无待处理的好友申请</p>
             <ul v-else class="friend-request-list">
               <li v-for="request in pendingFriendRequests()" :key="request.id">
                 <span class="friend-request-avatar" :class="{ 'avatar-placeholder': !requestCharacter(request).avatar }"><img v-if="requestCharacter(request).avatar" :src="requestCharacter(request).avatar" alt="" /><span v-else>{{ requestCharacter(request).name.slice(0, 1) }}</span></span>
                 <div class="friend-request-copy"><strong>{{ requestCharacter(request).name }}</strong><small>{{ request.text }}</small></div>
-                <button type="button" class="friend-request-ignore" @click="dismissFriendRequest(request)">忽略</button>
-                <button type="button" class="friend-request-accept" @click="acceptFriendRequest(request)">通过</button>
+                <div class="friend-request-actions"><button type="button" class="friend-request-ignore" @click="dismissFriendRequest(request)">忽略</button><button type="button" class="friend-request-accept" @click="acceptFriendRequest(request)">通过</button></div>
               </li>
             </ul>
           </section>
@@ -3255,11 +3286,11 @@ function dismissFriendRequest(request) {
           <div v-if="sections.find((item) => item.title === section.title).open" class="chat-card">
             <button v-for="chat in section.chats" :key="chat.id" class="conversation" type="button" @click="openChat(chat)">
               <span class="avatar" :class="{ 'avatar-placeholder': !chat.avatarImage }" :style="{'--avatar-color':chat.color}"><img v-if="chat.avatarImage" :src="chat.avatarImage" :alt="`${chat.name}头像`"/><span v-else></span><i v-if="!chat.group" class="online-dot" aria-label="在线"/><i v-if="chat.group" class="group-mark">群</i></span>
-              <span class="conversation-copy"><span class="conversation-top"><strong>{{ chatDisplayName(chat) }}</strong><time>{{ chat.time || '最近' }}</time></span><span class="conversation-bottom"><span>{{ chatLatestMessage(chat) }}</span><i v-if="chat.unread" class="unread-count">{{ chat.unread > 99 ? '99+' : chat.unread }}</i></span></span>
+              <span class="conversation-copy"><span class="conversation-top"><strong>{{ chatDisplayName(chat) }}</strong><time>{{ chat.time || '最近' }}</time></span><span v-if="!chat.group && activityStatusOf(chat.id)" class="conversation-status-pill"><span aria-hidden="true">{{ activityStatusOf(chat.id).emoji }}</span>{{ activityStatusOf(chat.id).text }}</span><span class="conversation-bottom"><span>{{ chatLatestMessage(chat) }}</span><i v-if="chat.unread" class="unread-count">{{ chat.unread > 99 ? '99+' : chat.unread }}</i></span></span>
             </button>
           </div>
         </section>
-        <div v-if="!filteredSections.length" class="no-results">{{ query ? '没有找到相关对话。' : '还没有添加人物。' }}</div>
+        <div v-if="!filteredSections.length" class="chat-list-empty"><p>{{ query ? '没有找到相关对话。' : '还没有聊天' }}</p><span v-if="!query">添加一位好友，或创建一个群聊开始对话。</span><div v-if="!query" class="chat-list-empty-actions"><button type="button" @click="openFriendSearch">添加好友</button><button type="button" @click="openGroupCreate">新建群聊</button></div></div>
       </template>
     <section v-else-if="currentTab === '朋友圈'" class="moments-page" :class="{ 'moments-disabled': !momentsSettings.enabled }">
         <input ref="momentsCoverInput" class="visually-hidden-input" type="file" accept="image/*" @change="readMomentsImage($event, 'cover')" />
@@ -3280,76 +3311,28 @@ function dismissFriendRequest(request) {
         <div v-if="momentsLocationDialog" class="moment-subdialog-backdrop" @click.self="momentsLocationDialog = false"><section class="moment-subdialog moment-location-dialog"><header><button type="button" @click="momentsLocationDialog = false">取消</button><strong>所在位置</strong><button type="button" @click="momentsLocationDialog = false">完成</button></header><template v-if="!momentsLocationMode"><button class="moment-choice" type="button" @click="momentsLocationMode = 'virtual'; momentsLocationQuery = momentsLocation">填写虚拟位置 <i>›</i></button><button class="moment-choice" type="button" @click="momentsLocationMode = 'real'">使用真实位置 <i>›</i></button></template><template v-else-if="momentsLocationMode === 'virtual'"><input v-model="momentsLocationQuery" class="moment-location-search" placeholder="输入虚拟位置"/><button class="moment-location-confirm" type="button" :disabled="!momentsLocationQuery.trim()" @click="momentsLocation = momentsLocationQuery.trim(); momentsLocationDialog = false">确认位置</button></template><template v-else><div class="moment-map-preview"><div class="moment-map-grid"></div><span>⌖</span><small>地图示意 · 搜索地址或使用设备定位</small></div><div class="moment-location-search-row"><input v-model="momentsLocationQuery" class="moment-location-search" placeholder="搜索详细地址" @keydown.enter.prevent="searchMomentLocation"/><button type="button" @click="searchMomentLocation">搜索</button></div><button class="moment-location-confirm" type="button" :disabled="momentsLocationBusy" @click="locateMomentAddress">{{ momentsLocationBusy ? '正在获取位置…' : '使用手机定位' }}</button><button v-for="result in momentsLocationResults" :key="result.place_id" class="moment-location-result" type="button" @click="selectMomentLocation(result)">{{ result.display_name }}</button></template></section></div>
       </section>
       <section v-else class="my-page">
-        <div v-if="momentsGeneratingPosts" class="moment-generation-progress" role="status"><span class="moment-generation-spinner" aria-hidden="true"></span><span>正在生成朋友圈内容…</span><button type="button" @click="momentsGenerationController?.abort()">取消</button></div>
-        <div v-if="momentsAutoStatus" class="moment-auto-status" role="status" style="font-size: 12px; color: #8a8f98; padding: 6px 12px;">{{ momentsAutoStatus }}</div>
-    <div v-if="momentsGenerationError" class="moment-subdialog-backdrop moment-generation-error-backdrop" @click.self="momentsGenerationError = ''"><section class="moment-subdialog moment-generation-error-card" role="alertdialog" aria-modal="true" aria-labelledby="moment-generation-error-title"><header><strong id="moment-generation-error-title">生成未完成</strong><button type="button" @click="momentsGenerationError = ''">关闭</button></header><p role="alert">{{ momentsGenerationError }}</p><button class="moment-generation-error-confirm" type="button" @click="momentsGenerationError = ''">知道了</button></section></div>
-        <div class="my-profile-avatar" aria-label="我的头像" style="margin-bottom: 28px;">
-          <img v-if="userProfile.avatar" :src="userProfile.avatar" alt="我的头像" />
-          <span v-else>{{ (userProfile.name || '我').slice(0, 1) }}</span>
+        <header class="my-topbar"><h2>我的</h2></header>
+        <div class="my-profile">
+          <div class="my-profile-avatar" aria-label="我的头像"><img v-if="userProfile.avatar" :src="userProfile.avatar" alt="我的头像" /><User v-else :size="28" :stroke-width="1.6" /></div>
+          <strong>{{ userProfile.name || '我' }}</strong>
         </div>
-        <section class="preference-card">
-          <button class="preference-row" type="button" role="switch" :aria-checked="enterToSend" @click="enterToSend = !enterToSend">
-            <span class="preference-icon t-pink" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg></span>
-            <span class="preference-copy"><strong>回车键发送</strong><small>关闭时，回车用于换行</small></span>
-            <span class="toggle-pill" :class="{ on: enterToSend }"><i /></span>
-          </button>
-          <div class="preference-divider" />
-          <button class="preference-row" type="button" role="switch" :aria-checked="replyImmediately" @click="replyImmediately = !replyImmediately">
-            <span class="preference-icon t-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H5l2.5-3.2A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></span>
-            <span class="preference-copy"><strong>发送后联系人立刻回复</strong><small>关闭时，发送多条后可手动接收回复</small></span>
-            <span class="toggle-pill" :class="{ on: replyImmediately }"><i /></span>
-          </button>
-          <div class="preference-divider" />
-          <button class="preference-row sound-setting-row" type="button" @click="sendSoundInput?.click()">
-            <span class="preference-icon t-green" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span>
-            <span class="preference-copy"><strong>发送音效</strong><small>{{ sendSoundFile || '默认：可爱短提示音 · 点击自定义' }}</small></span>
-            <span class="toggle-pill sound-toggle" :class="{ on: sendSoundEnabled }" role="switch" :aria-checked="sendSoundEnabled" aria-label="启用发送音效" @click.stop="sendSoundEnabled = !sendSoundEnabled"><i /></span>
-            <span class="sound-action" @click.stop="resetSound('send')">恢复默认</span>
-            <input ref="sendSoundInput" class="sound-file-input" type="file" accept="audio/*,video/mp4,video/webm" @click.stop @change="setSoundFile('send', $event.target.files?.[0]); $event.target.value = ''" />
-          </button>
-          <div class="preference-divider" />
-          <button class="preference-row sound-setting-row" type="button" @click="receiveSoundInput?.click()">
-            <span class="preference-icon t-orange" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
-            <span class="preference-copy"><strong>通知音效</strong><small>{{ receiveSoundFile || '默认：消息提示音 · 点击自定义' }}</small></span>
-            <span class="toggle-pill sound-toggle" :class="{ on: receiveSoundEnabled }" role="switch" :aria-checked="receiveSoundEnabled" aria-label="启用通知音效" @click.stop="receiveSoundEnabled = !receiveSoundEnabled"><i /></span>
-            <span class="sound-action" @click.stop="resetSound('receive')">恢复默认</span>
-            <input ref="receiveSoundInput" class="sound-file-input" type="file" accept="audio/*,video/mp4,video/webm" @click.stop @change="setSoundFile('receive', $event.target.files?.[0]); $event.target.value = ''" />
-          </button>
-          <div class="preference-divider" />
-          <div class="preference-note"><span>✦</span> 按住 Shift + Enter 始终可以换行</div>
-        </section>
-        <section class="preference-card moments-settings-card">
-          <div class="preference-row"><span class="preference-icon t-purple" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></span><span class="preference-copy"><strong>朋友圈</strong><small>关闭后仍可查看历史动态，但不能发布或互动</small></span><button class="toggle-pill" :class="{ on: momentsSettings.enabled }" type="button" role="switch" :aria-checked="momentsSettings.enabled" @click="momentsSettings.enabled = !momentsSettings.enabled"><i /></button></div>
-          <div class="preference-divider" />
-          <div class="preference-row"><span class="preference-icon t-teal" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg></span><span class="preference-copy"><strong>角色发动态</strong><small>按角色设定和可见内容生成；没有自然内容时可以不发</small></span><button class="toggle-pill" :class="{ on: momentsSettings.characterPosts }" type="button" role="switch" :aria-checked="momentsSettings.characterPosts" :disabled="!momentsSettings.enabled" @click="momentsSettings.characterPosts = !momentsSettings.characterPosts"><i /></button></div>
-          <div class="preference-divider" />
-          <div class="preference-row"><span class="preference-icon t-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4Z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg></span><span class="preference-copy"><strong>角色评论与回复</strong><small>仅对可见动态且关系依据明确的内容评论</small></span><button class="toggle-pill" :class="{ on: momentsSettings.characterInteractions }" type="button" role="switch" :aria-checked="momentsSettings.characterInteractions" :disabled="!momentsSettings.enabled" @click="momentsSettings.characterInteractions = !momentsSettings.characterInteractions"><i /></button></div>
-          <div class="preference-divider" />
-          <div class="preference-row"><span class="preference-icon t-lilac" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span class="preference-copy"><strong>虚构访客</strong><small>允许陌生访客查看公开动态，并可能留下评论或回复</small></span><button class="toggle-pill" :class="{ on: momentsSettings.fictionalVisitors }" type="button" role="switch" :aria-checked="momentsSettings.fictionalVisitors" :disabled="!momentsSettings.enabled" @click="setFictionalVisitorsEnabled(!momentsSettings.fictionalVisitors)"><i /></button></div>
-          <div v-if="fictionalVisitorsConfirmOpen" class="visitor-warning-inline" role="alertdialog" aria-modal="false" aria-labelledby="visitor-warning-title"><div class="visitor-warning-heading"><span>!</span><strong id="visitor-warning-title">开启虚构访客前请留意</strong></div><p>开启后，系统会调用当前 AI API 预设生成虚构访客及其评论、回复，可能产生 API 费用；访客只能接触公开动态，互动会保存在本机。</p><p><strong>如果你希望朋友圈只用于自己与恋人的私密互动，建议不要开启。</strong>请勿在公开动态中分享不希望被模拟陌生访客看到的内容。</p><div class="visitor-warning-actions"><button type="button" @click="cancelFictionalVisitors">暂不开启</button><button type="button" class="visitor-warning-confirm" @click="confirmFictionalVisitors">我已了解，确认开启</button></div></div>
-          <div class="preference-note"><span>!</span> 访客仅能接触公开动态；私密及部分好友动态不会提供给访客。</div>
-          <div class="preference-divider" />
-          <div class="preference-row"><span class="preference-icon t-yellow" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="preference-copy"><strong>自动生成</strong><small>仅应用页面打开期间运行；关闭页面不会后台生成</small></span><button class="toggle-pill" :class="{ on: momentsSettings.autoGenerate }" type="button" role="switch" :aria-checked="momentsSettings.autoGenerate" :disabled="!momentsSettings.enabled" @click="momentsSettings.autoGenerate = !momentsSettings.autoGenerate"><i /></button></div>
-          <div class="moments-interval-control" :class="{ disabled: !momentsSettings.enabled || !momentsSettings.autoGenerate }">
-            <div class="moments-interval-heading"><span>自动生成间隔</span><strong>{{ momentsSettings.generationIntervalMinutes }} 分钟</strong></div>
-            <input v-model.number="momentsSettings.generationIntervalMinutes" class="moments-interval-slider" type="range" min="1" max="1440" step="1" aria-label="自动生成间隔分钟数" :disabled="!momentsSettings.enabled || !momentsSettings.autoGenerate" />
-            <div class="moments-interval-custom"><span>自定义分钟数</span><input v-model.number="momentsSettings.generationIntervalMinutes" type="number" min="1" max="1440" step="1" aria-label="自定义自动生成间隔分钟数" :disabled="!momentsSettings.enabled || !momentsSettings.autoGenerate" @change="momentsSettings.generationIntervalMinutes = Math.max(1, Math.min(1440, Math.round(Number(momentsSettings.generationIntervalMinutes) || 120)))" /></div>
-            <small>范围 1–1440 分钟；默认 120 分钟，设置会保存在本机。按当前设置，每天约 {{ momentsDailyRequestEstimate }} 次请求（上限估算）。</small>
-          </div>
-          <div class="moments-interval-control" :class="{ disabled: !momentsSettings.enabled || !momentsSettings.autoGenerate || (!momentsSettings.characterInteractions && !momentsSettings.fictionalVisitors) }">
-            <div class="moments-interval-heading"><span>评论与回复间隔</span><strong>{{ momentsSettings.interactionIntervalMinutes }} 分钟</strong></div>
-            <input v-model.number="momentsSettings.interactionIntervalMinutes" class="moments-interval-slider" type="range" min="1" max="1440" step="1" aria-label="评论与回复间隔分钟数" :disabled="!momentsSettings.enabled || !momentsSettings.autoGenerate || (!momentsSettings.characterInteractions && !momentsSettings.fictionalVisitors)" />
-            <div class="moments-interval-custom"><span>自定义分钟数</span><input v-model.number="momentsSettings.interactionIntervalMinutes" type="number" min="1" max="1440" step="1" aria-label="自定义评论与回复间隔分钟数" :disabled="!momentsSettings.enabled || !momentsSettings.autoGenerate || (!momentsSettings.characterInteractions && !momentsSettings.fictionalVisitors)" @change="momentsSettings.interactionIntervalMinutes = Math.max(1, Math.min(1440, Math.round(Number(momentsSettings.interactionIntervalMinutes) || 30)))" /></div>
-            <small>与角色发动态的间隔独立计算；默认 30 分钟，设置会保存在本机。</small>
-          </div>
-          <div class="preference-note"><span>✦</span> 自动运行将直接调用当前 API 预设并可能产生费用；频率是最短间隔，不保证准点执行。关闭页面不补跑，浏览器可能节流后台标签页。</div>
-        </section>
-        <nav class="my-config-tools preference-card" aria-label="配置功能">
-          <button type="button" class="preference-row" @click="editChatPreset"><span class="preference-icon t-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span><span class="preference-copy"><strong>预设配置</strong><small>调整回复与模型参数</small></span><span class="config-entry-chevron" aria-hidden="true">›</span></button>
-          <button type="button" class="preference-row" @click="openPersonaBinding"><span class="preference-icon t-pink" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span class="preference-copy"><strong>人设配置</strong><small>管理用户人设绑定</small></span><span class="config-entry-chevron" aria-hidden="true">›</span></button>
-          <button type="button" class="preference-row" @click="openMemoryConfig"><span class="preference-icon t-green" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/></svg></span><span class="preference-copy"><strong>长期记忆</strong><small>查看与编辑记忆内容</small></span><span class="config-entry-chevron" aria-hidden="true">›</span></button>
-        </nav>
-        <div class="my-footer-note">在这里，按自己的方式聊天</div>
+        <div class="my-section-title">聊天</div>
+        <div class="my-list">
+          <button type="button" class="my-row" role="switch" :aria-checked="enterToSend" @click="enterToSend = !enterToSend"><span class="my-row-copy"><strong>回车键发送</strong><small>关闭时，回车用于换行</small></span><span class="my-switch" :class="{ on: enterToSend }"><i /></span></button>
+          <button type="button" class="my-row" role="switch" :aria-checked="replyImmediately" @click="replyImmediately = !replyImmediately"><span class="my-row-copy"><strong>发送后联系人立刻回复</strong><small>关闭时，发送多条后可手动接收回复</small></span><span class="my-switch" :class="{ on: replyImmediately }"><i /></span></button>
+          <div class="my-row sound-setting-row" role="button" tabindex="0" @click="sendSoundInput?.click()"><span class="my-row-copy"><strong>发送音效</strong><small>{{ sendSoundFile || '默认：可爱短提示音 · 点击自定义' }}</small></span><span class="sound-action" @click.stop="resetSound('send')">恢复默认</span><span class="my-switch" :class="{ on: sendSoundEnabled }" role="switch" :aria-checked="sendSoundEnabled" aria-label="启用发送音效" @click.stop="sendSoundEnabled = !sendSoundEnabled"><i /></span><input ref="sendSoundInput" class="sound-file-input" type="file" accept="audio/*,video/mp4,video/webm" @click.stop @change="setSoundFile('send', $event.target.files?.[0]); $event.target.value = ''" /></div>
+          <div class="my-row sound-setting-row" role="button" tabindex="0" @click="receiveSoundInput?.click()"><span class="my-row-copy"><strong>通知音效</strong><small>{{ receiveSoundFile || '默认：消息提示音 · 点击自定义' }}</small></span><span class="sound-action" @click.stop="resetSound('receive')">恢复默认</span><span class="my-switch" :class="{ on: receiveSoundEnabled }" role="switch" :aria-checked="receiveSoundEnabled" aria-label="启用通知音效" @click.stop="receiveSoundEnabled = !receiveSoundEnabled"><i /></span><input ref="receiveSoundInput" class="sound-file-input" type="file" accept="audio/*,video/mp4,video/webm" @click.stop @change="setSoundFile('receive', $event.target.files?.[0]); $event.target.value = ''" /></div>
+        </div>
+        <div class="my-section-title">朋友圈</div>
+        <div class="my-list">
+          <button type="button" class="my-row" @click="momentsSettingsOpen = true"><span class="my-row-copy"><strong>朋友圈设置</strong><small>自动生成、评论间隔、虚构访客</small></span><span class="my-chevron" aria-hidden="true">›</span></button>
+        </div>
+        <div class="my-section-title">配置</div>
+        <div class="my-list">
+          <button type="button" class="my-row" @click="editChatPreset"><span class="my-row-copy"><strong>预设配置</strong><small>调整回复与模型参数</small></span><span class="my-chevron" aria-hidden="true">›</span></button>
+          <button type="button" class="my-row" @click="openPersonaBinding"><span class="my-row-copy"><strong>人设配置</strong><small>绑定你的用户人设</small></span><span class="my-chevron" aria-hidden="true">›</span></button>
+          <button type="button" class="my-row" @click="openMemoryConfig"><span class="my-row-copy"><strong>长期记忆</strong><small>查看与编辑记忆内容</small></span><span class="my-chevron" aria-hidden="true">›</span></button>
+        </div>
       </section>
     </main>
 
@@ -3418,10 +3401,42 @@ function dismissFriendRequest(request) {
         <p v-if="!replyVariantsOfActive.length" class="variant-hint">还没有过去的回复。点「重回」生成新的一轮后，旧回复会出现在这里。</p>
       </section>
     </div>
-    <transition name="contacts-fade">
-      <section v-if="chatSettingsOpen && activeChat" class="chat-settings-page" aria-label="聊天设置">
+    <div v-if="momentsSettingsOpen" class="my-sub-overlay">
+      <section class="my-sub-page" role="dialog" aria-modal="true" aria-label="朋友圈设置">
+        <header class="my-sub-header"><button type="button" aria-label="返回" @click="momentsSettingsOpen = false"><ChevronLeft :size="22" :stroke-width="1.8" /></button><h2>朋友圈设置</h2><i /></header>
+        <div class="my-sub-body">
+<div class="my-sub-list">
+          <div class="my-row"><span class="preference-icon t-purple" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></span><span class="preference-copy"><strong>朋友圈</strong><small>关闭后仍可查看历史动态，但不能发布或互动</small></span><button class="toggle-pill" :class="{ on: momentsSettings.enabled }" type="button" role="switch" :aria-checked="momentsSettings.enabled" @click="momentsSettings.enabled = !momentsSettings.enabled"><i /></button></div>
+          
+          <div class="my-row"><span class="preference-icon t-teal" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg></span><span class="preference-copy"><strong>角色发动态</strong><small>按角色设定和可见内容生成；没有自然内容时可以不发</small></span><button class="toggle-pill" :class="{ on: momentsSettings.characterPosts }" type="button" role="switch" :aria-checked="momentsSettings.characterPosts" :disabled="!momentsSettings.enabled" @click="momentsSettings.characterPosts = !momentsSettings.characterPosts"><i /></button></div>
+          
+          <div class="my-row"><span class="preference-icon t-blue" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4Z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg></span><span class="preference-copy"><strong>角色评论与回复</strong><small>仅对可见动态且关系依据明确的内容评论</small></span><button class="toggle-pill" :class="{ on: momentsSettings.characterInteractions }" type="button" role="switch" :aria-checked="momentsSettings.characterInteractions" :disabled="!momentsSettings.enabled" @click="momentsSettings.characterInteractions = !momentsSettings.characterInteractions"><i /></button></div>
+          
+          <div class="my-row"><span class="preference-icon t-lilac" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span class="preference-copy"><strong>虚构访客</strong><small>允许陌生访客查看公开动态，并可能留下评论或回复</small></span><button class="toggle-pill" :class="{ on: momentsSettings.fictionalVisitors }" type="button" role="switch" :aria-checked="momentsSettings.fictionalVisitors" :disabled="!momentsSettings.enabled" @click="setFictionalVisitorsEnabled(!momentsSettings.fictionalVisitors)"><i /></button></div>
+          <div v-if="fictionalVisitorsConfirmOpen" class="visitor-warning-inline" role="alertdialog" aria-modal="false" aria-labelledby="visitor-warning-title"><div class="visitor-warning-heading"><span>!</span><strong id="visitor-warning-title">开启虚构访客前请留意</strong></div><p>开启后，系统会调用当前 AI API 预设生成虚构访客及其评论、回复，可能产生 API 费用；访客只能接触公开动态，互动会保存在本机。</p><p><strong>如果你希望朋友圈只用于自己与恋人的私密互动，建议不要开启。</strong>请勿在公开动态中分享不希望被模拟陌生访客看到的内容。</p><div class="visitor-warning-actions"><button type="button" @click="cancelFictionalVisitors">暂不开启</button><button type="button" class="visitor-warning-confirm" @click="confirmFictionalVisitors">我已了解，确认开启</button></div></div>
+          <div class="preference-note"><span>!</span> 访客仅能接触公开动态；私密及部分好友动态不会提供给访客。</div>
+          
+          <div class="my-row"><span class="preference-icon t-yellow" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="preference-copy"><strong>自动生成</strong><small>仅应用页面打开期间运行；关闭页面不会后台生成</small></span><button class="toggle-pill" :class="{ on: momentsSettings.autoGenerate }" type="button" role="switch" :aria-checked="momentsSettings.autoGenerate" :disabled="!momentsSettings.enabled" @click="momentsSettings.autoGenerate = !momentsSettings.autoGenerate"><i /></button></div>
+          <div class="moments-interval-control" :class="{ disabled: !momentsSettings.enabled || !momentsSettings.autoGenerate }">
+            <div class="moments-interval-heading"><span>自动生成间隔</span><strong>{{ momentsSettings.generationIntervalMinutes }} 分钟</strong></div>
+            <input v-model.number="momentsSettings.generationIntervalMinutes" class="moments-interval-slider" type="range" min="1" max="1440" step="1" aria-label="自动生成间隔分钟数" :disabled="!momentsSettings.enabled || !momentsSettings.autoGenerate" />
+            <div class="moments-interval-custom"><span>自定义分钟数</span><input v-model.number="momentsSettings.generationIntervalMinutes" type="number" min="1" max="1440" step="1" aria-label="自定义自动生成间隔分钟数" :disabled="!momentsSettings.enabled || !momentsSettings.autoGenerate" @change="momentsSettings.generationIntervalMinutes = Math.max(1, Math.min(1440, Math.round(Number(momentsSettings.generationIntervalMinutes) || 120)))" /></div>
+            <small>范围 1–1440 分钟；默认 120 分钟，设置会保存在本机。按当前设置，每天约 {{ momentsDailyRequestEstimate }} 次请求（上限估算）。</small>
+          </div>
+          <div class="moments-interval-control" :class="{ disabled: !momentsSettings.enabled || !momentsSettings.autoGenerate || (!momentsSettings.characterInteractions && !momentsSettings.fictionalVisitors) }">
+            <div class="moments-interval-heading"><span>评论与回复间隔</span><strong>{{ momentsSettings.interactionIntervalMinutes }} 分钟</strong></div>
+            <input v-model.number="momentsSettings.interactionIntervalMinutes" class="moments-interval-slider" type="range" min="1" max="1440" step="1" aria-label="评论与回复间隔分钟数" :disabled="!momentsSettings.enabled || !momentsSettings.autoGenerate || (!momentsSettings.characterInteractions && !momentsSettings.fictionalVisitors)" />
+            <div class="moments-interval-custom"><span>自定义分钟数</span><input v-model.number="momentsSettings.interactionIntervalMinutes" type="number" min="1" max="1440" step="1" aria-label="自定义评论与回复间隔分钟数" :disabled="!momentsSettings.enabled || !momentsSettings.autoGenerate || (!momentsSettings.characterInteractions && !momentsSettings.fictionalVisitors)" @change="momentsSettings.interactionIntervalMinutes = Math.max(1, Math.min(1440, Math.round(Number(momentsSettings.interactionIntervalMinutes) || 30)))" /></div>
+            <small>与角色发动态的间隔独立计算；默认 30 分钟，设置会保存在本机。</small>
+          </div>
+          <div class="preference-note"><span>✦</span> 自动运行将直接调用当前 API 预设并可能产生费用；频率是最短间隔，不保证准点执行。关闭页面不补跑，浏览器可能节流后台标签页。</div>
+        </div>
+        </div>
+      </section>
+    </div>
+    <section v-if="chatSettingsOpen && activeChat" class="chat-settings-page" aria-label="聊天设置">
         <header class="chat-settings-header">
-          <button type="button" aria-label="返回聊天" @click="chatSettingsOpen = false">‹</button>
+          <button type="button" aria-label="返回聊天" @click="chatSettingsOpen = false"><ChevronLeft :size="22" :stroke-width="1.8" /></button>
           <div><h2>聊天设置</h2></div>
           <i />
         </header>
@@ -3430,50 +3445,50 @@ function dismissFriendRequest(request) {
           <div class="chat-settings-group-title"><h3>对话偏好</h3></div>
           <div class="chat-settings-group">
           <section class="chat-setting-card background-setting-card" role="button" tabindex="0" @click="chatBackgroundDialogOpen = true" @keydown.enter="chatBackgroundDialogOpen = true" @keydown.space.prevent="chatBackgroundDialogOpen = true">
-            <span class="chat-setting-icon background-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2ZM8.5 11A1.5 1.5 0 1 1 8.5 8a1.5 1.5 0 0 1 0 3ZM5 19l4.5-6 3.5 4.5 2.5-3 3.5 4.5Z"/></svg></span>
+            <span class="chat-setting-icon background-icon"><ImageUp :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>聊天背景</strong><small>{{ chatBackground() ? '已设置，点击更换' : '未设置，可从相册或链接选择' }}</small></div>
             <button v-if="chatBackground()" type="button" class="settings-row-action" @click.stop="resetChatBackground">恢复默认</button>
           </section>
           <section class="chat-setting-card remark-setting-card" role="button" tabindex="0" @click="openChatSettingEditor('remark')" @keydown.enter="openChatSettingEditor('remark')" @keydown.space.prevent="openChatSettingEditor('remark')">
-            <span class="chat-setting-icon remark-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25Zm17.71-10.04a1 1 0 0 0 0-1.42l-2.5-2.5a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 2-1.66Z"/></svg></span>
+            <span class="chat-setting-icon remark-icon"><MessageSquareText :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>聊天备注</strong><small>{{ chatRemark().trim() || activeChat.name }}</small></div>
           </section>
           <section class="chat-setting-card memory-setting-card" role="button" tabindex="0" @click="openChatSettingEditor('memory')" @keydown.enter="openChatSettingEditor('memory')" @keydown.space.prevent="openChatSettingEditor('memory')">
-            <span class="chat-setting-icon memory-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 5v5.59l3.3 3.3-1.42 1.41L11 13V7Z"/></svg></span>
+            <span class="chat-setting-icon memory-icon"><Brain :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>角色短期记忆</strong><small>最近 {{ shortTermMemoryRounds() }} 轮对话</small></div>
           </section>
           <section class="chat-setting-card image-setting-card" role="button" tabindex="0" @click="openChatSettingEditor('images')" @keydown.enter="openChatSettingEditor('images')" @keydown.space.prevent="openChatSettingEditor('images')">
-            <span class="chat-setting-icon image-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2ZM8.5 11A1.5 1.5 0 1 1 8.5 8a1.5 1.5 0 0 1 0 3ZM5 19l4.5-6 3.5 4.5 2.5-3 3.5 4.5Z"/></svg></span>
+            <span class="chat-setting-icon image-icon"><Images :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>图片消息记忆</strong><small>最近 {{ imageMemoryLimit() }} 张</small></div>
           </section>
           <section class="chat-setting-card image-quality-setting-card" role="button" tabindex="0" @click="openChatSettingEditor('quality')" @keydown.enter="openChatSettingEditor('quality')" @keydown.space.prevent="openChatSettingEditor('quality')">
-            <span class="chat-setting-icon image-quality-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 14.4 8.2 21 5l-3.2 6.6L24 14l-7.2 1.2L19 22l-7-3-7 3 2.2-6.8L0 14l6.2-2.4L3 5l6.6 3.2L12 2Z" transform="translate(2 1) scale(.83)"/></svg></span>
+            <span class="chat-setting-icon image-quality-icon"><SlidersHorizontal :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>图片传输画质</strong><small>{{ selectedImageQuality()?.label }} · {{ selectedImageQuality()?.tokens }} tokens/张</small></div>
           </section>
           <section class="chat-setting-card lorebook-setting-card" role="button" tabindex="0" @click="lorebookPickerOpen = true" @keydown.enter="lorebookPickerOpen = true" @keydown.space.prevent="lorebookPickerOpen = true">
-            <span class="chat-setting-icon lorebook-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2Zm0 0A2 2 0 0 0 6 21h13v-2"/></svg></span>
+            <span class="chat-setting-icon lorebook-icon"><BookOpen :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>世界书</strong><small>{{ lorebookSummary() }}</small></div>
           </section>
           </div>
           <div class="chat-settings-group-title"><h3>回复展示</h3></div>
           <div class="chat-settings-group reply-display-group">
           <section class="chat-setting-card">
-            <span class="chat-setting-icon status-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 16.8 6.1 20l1.1-6.5L2 8.9l6.8-.8L12 2Z"/></svg></span>
+            <span class="chat-setting-icon status-icon"><Activity :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>回复时附带角色状态</strong><small>展开角色回复，查看亲近感、安心感、情绪能量与心动感。</small></div>
             <button type="button" class="toggle-switch" :class="{ on: statusBarEnabled() }" role="switch" :aria-checked="statusBarEnabled()" aria-label="回复时附带角色状态" @click="setStatusBarEnabled(!statusBarEnabled())"><i /></button>
           </section>
           <section class="chat-setting-card">
-            <span class="chat-setting-icon translation-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10M9 3v2c0 5-2.5 8-6 10m1-6c1.1 2.7 3.4 4.7 6 6m2 4 4-10 4 10m-6.5-3h5"/></svg></span>
+            <span class="chat-setting-icon translation-icon"><Languages :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>自动翻译角色消息</strong><small>将外语消息翻译为普通话，并显示在聊天气泡下方。</small></div>
             <button type="button" class="toggle-switch" :class="{ on: chatTranslationEnabled() }" role="switch" :aria-checked="chatTranslationEnabled()" aria-label="自动翻译角色消息" @click="setChatTranslationEnabled(!chatTranslationEnabled())"><i /></button>
           </section>
           <section class="chat-setting-card">
-            <span class="chat-setting-icon plan-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h9M5 18h6"/></svg></span>
+            <span class="chat-setting-icon plan-icon"><NotebookPen :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>回复前先在内部规划</strong><small>模型先写一小段不展示的规划再回复，可能更有内容，但会增加耗时与 token。</small></div>
             <button type="button" class="toggle-switch" :class="{ on: planEnabled() }" role="switch" :aria-checked="planEnabled()" aria-label="回复前先在内部规划" @click="setPlanEnabled(!planEnabled())"><i /></button>
           </section>
           <section class="chat-setting-card">
-            <span class="chat-setting-icon plan-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg></span>
+            <span class="chat-setting-icon plan-icon"><CalendarClock :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>自动更新角色状态</strong><small>按间隔让角色更新一条简短状态（10 字内），显示在对话标题下方。</small><select class="auto-status-interval" :value="autoStatusIntervalMinutes()" :disabled="!autoStatusEnabled()" aria-label="状态更新间隔" @change="setAutoStatusIntervalMinutes($event.target.value)"><option :value="30">每 30 分钟</option><option :value="60">每 1 小时</option><option :value="180">每 3 小时</option><option :value="360">每 6 小时</option></select></div>
             <button type="button" class="toggle-switch" :class="{ on: autoStatusEnabled() }" role="switch" :aria-checked="autoStatusEnabled()" aria-label="自动更新角色状态" @click="setAutoStatusEnabled(!autoStatusEnabled())"><i /></button>
           </section>
@@ -3481,7 +3496,7 @@ function dismissFriendRequest(request) {
           <div class="chat-settings-group-title"><h3>聊天记录</h3></div>
           <div class="chat-settings-group chat-settings-history-group">
           <section class="chat-setting-card history-setting-card">
-            <span class="chat-setting-icon history-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 14H7L6 7Zm3-4h6l1 2H8l1-2ZM4 5h16v2H4V5Zm5 5h2v8H9v-8Zm4 0h2v8h-2v-8Z"/></svg></span>
+            <span class="chat-setting-icon history-icon"><Trash2 :size="18" :stroke-width="1.8" /></span>
             <div class="chat-setting-copy"><strong>管理聊天记录</strong><small>清除聊天记录，或重启并清空这段聊天的短期记忆。</small></div>
           </section>
           <button type="button" class="chat-setting-card history-action-row history-clear-row" @click="openHistoryAction('clear')">
@@ -3496,8 +3511,7 @@ function dismissFriendRequest(request) {
           </div>
           <p class="chat-settings-footnote">偏好仅应用于当前聊天 · 清除与重启前会再次确认</p>
         </div>
-      </section>
-    </transition>
+    </section>
     <div v-if="chatSettingEditor" class="chat-setting-editor-overlay" role="presentation" @click.self="chatSettingEditor = ''">
       <form class="chat-setting-editor-card" role="dialog" aria-modal="true" @submit.prevent="saveChatSettingEditor">
         <h3>{{ chatSettingEditor === 'remark' ? '聊天备注' : chatSettingEditor === 'memory' ? '角色短期记忆' : chatSettingEditor === 'images' ? '图片消息记忆' : '图片传输画质' }}</h3>
@@ -3523,7 +3537,6 @@ function dismissFriendRequest(request) {
         <h2>{{ chatDisplayName(activeChat) }}</h2><p class="character-ticket-caption">即时状态记录</p>
         <div class="character-ticket-perforation" aria-hidden="true"><span /><i /><span /></div>
         <p v-if="latestCharacterStatus.feeling" class="status-feeling">“{{ latestCharacterStatus.feeling }}”</p><p v-if="latestCharacterStatusTranslation?.feeling && chatTranslationEnabled()" :class="{ 'status-feeling-translation': true }">“{{ latestCharacterStatusTranslation.feeling }}”</p>
-        <div class="status-metrics"><div class="status-metric"><span>亲近感</span><div class="status-track"><i :style="{ width: `${latestCharacterStatus.closeness ?? 0}%` }" /></div><strong>{{ latestCharacterStatus.closeness ?? '—' }}</strong></div><div class="status-metric"><span>安心感</span><div class="status-track"><i :style="{ width: `${latestCharacterStatus.security ?? 0}%` }" /></div><strong>{{ latestCharacterStatus.security ?? '—' }}</strong></div><div class="status-metric"><span>情绪能量</span><div class="status-track"><i :style="{ width: `${latestCharacterStatus.energy ?? 0}%` }" /></div><strong>{{ latestCharacterStatus.energy ?? '—' }}</strong></div><div class="status-metric"><span>心动感</span><div class="status-track"><i :style="{ width: `${latestCharacterStatus.heartFlutter ?? 0}%` }" /></div><strong>{{ latestCharacterStatus.heartFlutter ?? '—' }}</strong></div></div>
         <div class="character-ticket-footer"><span>JY ARCHIVE</span><span>{{ messageTime([...messages].reverse().find((message) => message.from === 'them' && message.status)) }}</span></div>
       </section>
     </div>
@@ -3583,7 +3596,11 @@ function dismissFriendRequest(request) {
 <div v-if="composerDialog" class="acrylic-overlay" @click.self="composerDialog = null"><section class="message-edit-dialog feature-dialog" :class="{ 'text-image-dialog': composerDialog.type === 'text-image', 'transfer-compose-dialog': composerDialog.type === 'transfer' }" role="dialog" aria-modal="true"><h3>{{ composerDialog.type === 'text-image' ? '发送文字图' : '发起转账' }}</h3><label v-if="composerDialog.type === 'text-image'" class="feature-field"><span>文字图内容</span><textarea v-model="composerDialog.content" rows="5" placeholder="描述画面、视角和氛围…" /></label><label v-else class="feature-field"><span>转账金额（元）</span><input v-model="composerDialog.amount" type="number" min="0.01" step="0.01" placeholder="输入金额" /></label><footer><button type="button" @click="composerDialog = null">取消</button><button class="feature-send-button" type="button" :disabled="composerDialog.type === 'text-image' ? !composerDialog.content.trim() : !(Number(composerDialog.amount) > 0)" @click="submitComposerItem">发送</button></footer></section></div>
     <div v-if="transferActionDialog !== null" class="acrylic-overlay" @click.self="transferActionDialog = null"><section class="message-edit-dialog feature-dialog" role="dialog" aria-modal="true"><h3>转账 ¥{{ Number(messages[transferActionDialog]?.amount || 0).toFixed(2) }}</h3><p class="transfer-action-note">{{ messages[transferActionDialog]?.transferStatus || '请选择如何处理这笔转账' }}</p><footer><button type="button" @click="transferActionDialog = null">取消</button><button type="button" @click="respondToTransfer('return')">退还</button><button type="button" @click="respondToTransfer('accept')">收款</button></footer></section></div>
     <div v-if="messageDialog" class="acrylic-overlay" @click.self="messageDialog = null">
-      <section class="message-edit-dialog" role="dialog" aria-modal="true" aria-label="编辑消息"><h3>编辑消息</h3><textarea v-model="messageDialog.text" rows="4" autofocus /><footer><button type="button" @click="messageDialog = null">取消</button><button type="button" @click="confirmEditMessage">保存</button></footer></section>
+      <section class="message-edit-dialog message-edit-modal" role="dialog" aria-modal="true" aria-label="编辑消息" @keydown.esc="messageDialog = null" @keydown.ctrl.enter.prevent="confirmEditMessage">
+        <header class="message-edit-head"><strong>编辑消息</strong><span class="message-edit-count">{{ (messageDialog.text || '').length }} 字</span></header>
+        <textarea class="message-edit-input" v-model="messageDialog.text" rows="5" placeholder="输入消息内容…" autofocus />
+        <footer class="message-edit-actions"><button type="button" class="message-edit-cancel" @click="messageDialog = null">取消</button><button type="button" class="message-edit-save" :disabled="!(messageDialog.text || '').trim()" @click="confirmEditMessage">保存</button></footer>
+      </section>
     </div>
     <transition name="contacts-fade"><div v-if="toastMessage" class="message-toast" role="status">{{ toastMessage }}</div></transition>
     <footer class="bottom-area">
@@ -3592,28 +3609,29 @@ function dismissFriendRequest(request) {
     <transition name="contacts-fade">
       <div v-if="friendSearchOpen" class="friend-search-overlay">
         <section v-if="!selectedFriend" class="friend-search-page" role="dialog" aria-modal="true" aria-label="搜索人物">
-          <header class="friend-search-header"><button type="button" aria-label="返回聊天" @click="friendSearchOpen = false">‹</button><h2>添加好友</h2><i /></header>
-          <label class="friend-search-input"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input v-model="friendQuery" autofocus placeholder="搜索人物名称" /><button v-if="friendQuery" type="button" aria-label="清空搜索" @click="friendQuery = ''">×</button></label>
+          <header class="friend-search-header"><button type="button" aria-label="返回聊天" @click="friendSearchOpen = false"><ChevronLeft :size="22" :stroke-width="1.8" /></button><h2>添加好友</h2><i /></header>
+          <label class="friend-search-input"><Search :size="16" :stroke-width="1.8" /><input v-model="friendQuery" autofocus placeholder="搜索人物名称" /><button v-if="friendQuery" type="button" aria-label="清空搜索" @click="friendQuery = ''">×</button></label>
           <p class="friend-search-hint">搜索人物名称，找到后可以查看主页并添加好友。</p>
           <div class="friend-search-results">
             <button v-for="person in friendSearchResults" :key="person.id" class="friend-search-row" type="button" @click="selectedFriend = person">
               <span class="friend-search-avatar" :style="person.avatar ? { backgroundImage: `url(${person.avatar})` } : {}"><span v-if="!person.avatar">{{ person.name.slice(0, 1) }}</span></span>
-              <span class="friend-search-copy"><strong>{{ person.name }}</strong><small>ID: {{ virtualAccountId(person) }}</small></span><span class="friend-search-arrow">›</span>
+              <span class="friend-search-copy"><strong>{{ person.name }}</strong><small>ID: {{ virtualAccountId(person) }}</small></span><span class="friend-search-arrow"><ChevronRight :size="18" :stroke-width="1.8" /></span>
             </button>
             <div v-if="friendQuery && !friendSearchResults.length" class="friend-search-empty">没有找到这个人物</div>
             <div v-else-if="!friendQuery" class="friend-search-empty">输入人物名称开始搜索</div>
           </div>
         </section>
         <section v-else class="friend-profile-page" role="dialog" aria-modal="true" aria-label="人物主页">
-          <header class="friend-search-header"><button type="button" aria-label="返回搜索结果" @click="selectedFriend = null">‹</button><h2>个人主页</h2><i /></header>
+          <header class="friend-search-header"><button type="button" aria-label="返回搜索结果" @click="selectedFriend = null"><ChevronLeft :size="22" :stroke-width="1.8" /></button><h2>个人主页</h2><i /></header>
           <div class="friend-profile-content">
-            <div class="friend-profile-cover" :style="selectedFriend.avatar ? { backgroundImage: `linear-gradient(180deg, rgba(20,24,28,.22), rgba(20,24,28,.04)), url(${selectedFriend.avatar})` } : {}" aria-hidden="true"></div>
+            <div class="friend-profile-cover" :style="{ background: `linear-gradient(180deg, ${selectedFriend.color || '#c9d3dd'}cc, ${selectedFriend.color || '#c9d3dd'}33)` }" aria-hidden="true"></div>
             <div class="friend-profile-main">
-              <div class="friend-profile-actions">
-                <div class="friend-profile-avatar" :style="selectedFriend.avatar ? { backgroundImage: `url(${selectedFriend.avatar})` } : {}"><span v-if="!selectedFriend.avatar">{{ selectedFriend.name.slice(0, 1) }}</span></div>
-                <button class="friend-add-button" type="button" :disabled="sections[0].chats.some((chat) => chat.id === selectedFriend.id)" @click="addFriend(selectedFriend)">{{ sections[0].chats.some((chat) => chat.id === selectedFriend.id) ? '已添加' : '添加好友' }}</button>
-              </div>
-              <h3>{{ selectedFriend.name }}</h3><p>ID: {{ virtualAccountId(selectedFriend) }}</p>
+              <div class="friend-profile-avatar" :style="selectedFriend.avatar ? { backgroundImage: `url(${selectedFriend.avatar})` } : {}"><span v-if="!selectedFriend.avatar">{{ selectedFriend.name.slice(0, 1) }}</span></div>
+              <h3>{{ selectedFriend.name }}</h3>
+              <p class="friend-profile-id">ID {{ virtualAccountId(selectedFriend) }}</p>
+              <p v-if="selectedFriend.bio" class="friend-profile-bio">{{ selectedFriend.bio }}</p>
+              <button v-if="!sections[0].chats.some((chat) => chat.id === selectedFriend.id)" class="friend-add-button" type="button" @click="addFriend(selectedFriend)">添加好友</button>
+              <div v-else class="friend-profile-added"><Check :size="16" :stroke-width="2" /><span>已是好友</span></div>
             </div>
           </div>
         </section>
@@ -3785,7 +3803,7 @@ function dismissFriendRequest(request) {
 .chat-app{--ink:#202733;--soft:#788394;--brand:#5278bd;--surface:#fff;position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) 0 0;color:var(--ink);font-family:"Source Han Sans SC","思源黑体","Noto Sans SC",sans-serif;font-weight:400}.chat-app:has(.moments-page){padding-top:0}.chat-app:has(.moments-page)>.topbar{top:0}.chat-app:has(.moments-page)>.chat-content{padding-top:0}.chat-app button,.chat-app input{font:inherit}.topbar{height:58px;flex:none;display:flex;align-items:center;gap:12px;padding:0 22px}.topbar-title{flex:1;color:#202733;font-size:18px;font-weight:650;letter-spacing:.01em}.back-button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;color:#454e5b;background:transparent}.back-button svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.8}.round-action{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;color:#485568;background:#fff}.round-action svg{width:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}.chat-content{width:min(100%,620px);flex:1;min-height:0;overflow:auto;margin:0 auto;padding:12px 20px 16px;scrollbar-width:thin;scrollbar-color:#d5dbe4 transparent}.welcome{margin:10px 0 18px}.welcome strong{color:#202733}.welcome>span{color:#8993a1;font-size:12px}.chat-list-search{display:flex;align-items:center;gap:10px;margin:0 0 22px;transition:border-color .18s,box-shadow .18s}.chat-list-search:focus-within{border-color:#a9bfdf;box-shadow:0 0 0 3px #5278bd12}.chat-list-search svg{width:18px;flex:none;fill:none;stroke:#8993a1;stroke-width:1.7}.chat-list-search input{min-width:0;flex:1;border:0;outline:0;color:#263143;background:transparent;font-size:13px}.chat-list-search input::placeholder{color:#a0a8b4}.chat-list-search button{width:24px;height:24px;border:0;border-radius:50%;color:#7d8795;background:#eef1f5;font-size:18px;line-height:1}.section-toggle{width:100%;display:flex;align-items:center;gap:8px;padding:0 2px;border:0;color:#737f8f;background:transparent;text-align:left;font-size:13px;font-weight:600;cursor:pointer}.section-toggle>svg{width:15px;fill:none;stroke:#909baa;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.section-toggle .chevron{transition:transform .18s}.section-toggle .chevron.folded{transform:rotate(-90deg)}.section-toggle small{color:#a2aab5;font-size:11px}.section-toggle .section-end{display:none}.chat-card{overflow:hidden}.conversation{width:100%;display:flex;align-items:center;border:0;border-bottom:1px solid #f0f2f5;text-align:left;cursor:pointer;transition:background .16s}.conversation:last-child{border-bottom:0}.avatar{position:relative;flex:none;display:grid;place-items:center;border:1px solid #e9ecf1;border-radius:50%;background:linear-gradient(145deg,#f7f8fa,var(--avatar-color))}.avatar>span{color:#59677b;font-family:"PingFang SC",sans-serif;font-size:17px;font-weight:550}.avatar>img,.contact-avatar img{width:100%;height:100%;position:absolute;inset:0;border-radius:50%;object-fit:cover}.online-dot{position:absolute;right:0;bottom:0;width:12px;height:12px;border:2px solid #fff;border-radius:50%;background:#48b980}.group-mark{position:absolute;right:-2px;bottom:0;width:17px;height:17px;display:grid;place-items:center;border:2px solid white;border-radius:50%;color:#fff;background:#78879a;font-size:7px;font-style:normal}.conversation-copy{min-width:0;flex:1;display:flex;flex-direction:column}.conversation-top,.conversation-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px}.conversation-top strong{overflow:hidden;color:#252e3b;font-weight:620;text-overflow:ellipsis;white-space:nowrap}.conversation-top time{flex:none;color:#9aa3af;font-size:10px;font-variant-numeric:tabular-nums}.conversation-bottom>span{color:#858f9d}.unread-count{min-width:19px;height:19px;flex:none;display:grid;place-items:center;padding:0 5px;border-radius:11px;color:white;background:#557fc5;font-size:10px;font-style:normal;font-variant-numeric:tabular-nums}.no-results{padding:30px 12px;color:#858f9d;text-align:center;font-size:13px}.empty-tab{min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#4c5665;text-align:center}.empty-icon,.profile-avatar{width:65px;height:65px;display:grid;place-items:center;margin-bottom:16px;border-radius:50%;color:#5278bd;background:#eaf0fa;font-size:23px}.profile-avatar{font-family:Georgia,serif;font-size:20px}.empty-tab h1{margin:0;font-size:22px;font-weight:600}.empty-tab p{margin:8px 0 16px;color:#999a9d;font-size:12px}.empty-action{padding:9px 17px;border:0;border-radius:20px;color:#626367;background:#ffffffd9;font-size:11px}.my-page{min-height:100%;padding:8px 2px 30px;color:#45464a}.my-heading{padding:14px 5px 24px}.my-heading>span,.preference-label{color:#b0aaa3;font-size:9px;letter-spacing:.18em}.my-heading h1{margin:8px 0 5px;color:#424348;font-size:32px;font-weight:650;letter-spacing:-1px}.my-heading p{color:#a3a1a0;font-size:12px}.my-profile-avatar{font-family:Georgia,serif}.profile-sparkle{margin-left:auto;color:#c4b9aa;font-size:18px}.preference-label{display:flex;align-items:center;gap:9px;margin:27px 6px 11px}.preference-label span{color:#8f8d8a;font-size:11px;letter-spacing:0}.preference-card{padding:3px 16px 13px;border-radius:24px}.preference-row{width:100%;min-height:69px;display:flex;align-items:center;gap:12px;border:0;background:transparent;text-align:left;cursor:pointer}.sound-setting-row{position:relative}.sound-toggle{flex:none}.sound-action{flex:none;padding:6px 10px;border:1px solid #34b85a;border-radius:15px;color:#fff;background:#34b85a;font-size:9px;font-weight:600;box-shadow:0 2px 7px #34b85a30}.sound-file-input{display:none}
 .preference-icon{width:26px;height:26px;flex:none;display:grid;place-items:center;color:#4d5b6e;font-size:18px;background:none;border-radius:0}.preference-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.preference-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}.preference-copy strong{color:#45464a;font-size:12px;font-weight:600}.preference-copy small{color:#686a6d;font-size:10px}.toggle-pill{width:39px;height:23px;position:relative;flex:none;padding:0;border:0;border-radius:20px;appearance:none;-webkit-appearance:none;background:#e5e3df;transition:background .2s}.toggle-pill:focus-visible{outline:2px solid #9bbda2;outline-offset:2px}.toggle-pill i{width:17px;height:17px;position:absolute;top:3px;left:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #5552;transition:transform .2s}.toggle-pill.on{background:#34c759}.toggle-pill.on i{transform:translateX(16px)}.preference-divider{height:1px;margin:0 0 10px 46px;background:#f0efed}.preference-note{display:flex;align-items:center;gap:7px;padding-left:46px;color:#aaa7a3;font-size:9px}.preference-note span{color:#c1b7a9}.my-footer-note{margin:26px 0 0;color:#c3bdb5;text-align:center;font-family:Georgia,serif;font-size:10px;letter-spacing:.06em}.my-config-tools{display:flex;flex-direction:column;gap:0;margin:20px 0 0;padding:3px 16px 13px}.my-config-tools .preference-row{min-height:69px;padding:0;border-bottom:1px solid #f0efed}.my-config-tools .preference-row:last-child{border-bottom:0}.my-config-tools .preference-icon{color:#4d5b6e;background:none}.my-config-tools .preference-copy strong{color:#45464a;font-size:12px;font-weight:600}.my-config-tools .preference-copy small{color:#686a6d;font-size:10px}.config-entry-chevron{flex:none;padding:0 4px;color:#9b9b9c;font-size:25px;font-weight:300;line-height:1}
 .config-sheet{width:min(100%,520px);height:min(82vh,680px);display:flex;flex-direction:column;overflow:hidden;padding:19px 20px 16px;border:1px solid #ffffffd9;border-radius:29px;background:#f5f4f1;box-shadow:0 24px 80px #25252525}.history-actions{display:flex;flex-direction:column;gap:8px}.history-action{display:flex;flex-direction:column;gap:5px;padding:12px 13px;border:1px solid #efede8;border-radius:16px;background:#faf9f7;text-align:left;cursor:pointer}.history-action strong{color:#68645d;font-size:11px;font-weight:600}.history-action span{color:#aaa49b;font-size:9px;line-height:1.5}.history-action.restart strong{color:#ad7770}.history-confirm-overlay{background:#00000026;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}.history-confirm-dialog{border-color:#f0f0f0;background:#fff;box-shadow:0 18px 55px #00000024;backdrop-filter:none;-webkit-backdrop-filter:none}.history-confirm-dialog h3{color:#343538}.history-confirm-dialog p{margin:0;color:#77797d;font-size:12px;line-height:1.65}.history-confirm-dialog footer button{color:#55575b;background:#ededee}.history-confirm-dialog .history-confirm-delete{color:#55575b;background:#e5e5e7}
-.chat-settings-page{position:fixed;inset:0;z-index:38;width:100vw;height:100vh;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;padding:0;color:#424348;background:#f4f5f6}.chat-settings-header{width:min(620px,100vw);height:calc(48px + env(safe-area-inset-top));box-sizing:border-box;position:relative;z-index:1;display:grid;grid-template-columns:42px 1fr 42px;align-items:end;flex:none;margin:0 auto;padding:0 0 calc(env(safe-area-inset-top) - 4px);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:#ffffff76}.chat-settings-header>button{width:38px;height:38px;display:grid;place-items:center;transform:translateY(28px);border:0;border-radius:0;color:#5d5e60;background:transparent;font-size:27px;line-height:1;cursor:pointer}.chat-settings-header>div{text-align:center;transform:translateY(28px)}.chat-settings-header>i{transform:translateY(28px)}.chat-settings-header>span{color:#b0aaa3;font-size:8px;letter-spacing:.18em}.chat-settings-header h2{margin:0;color:#55565a;font-size:16px;font-weight:550;letter-spacing:.04em}.chat-settings-header>i{width:38px}.chat-settings-scroll{width:min(620px,100vw);min-height:0;flex:1;overflow:auto;margin:calc(-1 * (48px + env(safe-area-inset-top))) auto 0;padding:calc(48px + env(safe-area-inset-top)) 22px calc(env(safe-area-inset-bottom) + 18px);scrollbar-width:none;scrollbar-color:transparent transparent}.chat-settings-section-title{display:flex;align-items:center;gap:9px;margin:17px 5px 11px;color:#b0aaa3;font-size:9px;letter-spacing:.17em}.chat-settings-section-title span{color:#8f8d8a;font-size:11px;letter-spacing:0}.chat-setting-card{min-height:78px;display:flex;align-items:center;gap:13px;margin-bottom:10px;padding:13px 15px;border:1px solid #ffffffd9;border-radius:25px;background:linear-gradient(135deg,#ffffffd9,#f8f8f6c9);box-shadow:0 7px 22px #5e5a4d0b;backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}.chat-setting-icon{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:15px;color:#fff;background:#85898e;font-size:20px;box-shadow:none}.chat-setting-icon svg{width:20px;height:20px;fill:currentColor;stroke:none}.memory-icon,.couple-icon,.status-icon,.history-icon,.image-setting-card .image-icon,.image-quality-icon{color:#fff!important;background:#85898e!important}.history-icon{color:#dd8075;background:#fff0ed}.chat-setting-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}.chat-setting-copy strong{color:#55565a;font-size:12px;font-weight:650}.chat-setting-copy small{color:#9b9b9c;font-size:10px;line-height:1.5}.remark-setting-card .chat-setting-copy{align-items:stretch}.chat-remark-input{width:100%;height:36px;box-sizing:border-box;margin-top:5px;padding:0 11px;border:1px solid #e8e7e3;border-radius:12px;outline:0;color:#55565a;background:#f8f8f6;box-shadow:inset 0 1px 3px #55555508;font:inherit;font-size:11px;transition:border-color .18s,box-shadow .18s,background .18s}.chat-remark-input::placeholder{color:#b3b2ae}.chat-remark-input:focus{border-color:#b8d7c0;background:#fff;box-shadow:0 0 0 3px #7bc88b1c}.memory-setting-card .memory-input-wrap{width:91px;height:36px;flex:none;gap:4px;padding:0 9px;border-radius:15px;background:#f5f5f3}.memory-input-wrap input{width:100%;min-width:0;border:0;outline:0;color:#595a5d;background:transparent;font:inherit;font-size:13px}.memory-input-wrap span{flex:none;color:#97989a;font-size:10px}.image-setting-card .image-icon{color:#6f9dcb;background:#edf5ff}.image-quality-setting-card{align-items:flex-start}.image-quality-icon{color:#9b85c8;background:#f3efff}.image-quality-setting-card select{width:100%;height:34px;margin-top:4px;padding:0 9px;border:1px solid #e8e7e3;border-radius:11px;outline:0;color:#68696c;background:#fff;font:inherit;font-size:11px}.hidden-image-input{display:none}.image-message-card{display:block;width:min(280px,100%);padding:0;border:0;border-radius:13px;overflow:hidden;background:#f2f2f2;cursor:zoom-in}.image-preview-overlay{align-items:center}.image-preview-close{position:absolute;top:calc(env(safe-area-inset-top) + 18px);right:18px;width:36px;height:36px;border:0;border-radius:50%;color:#555;background:#fff;font-size:25px;line-height:1;cursor:pointer}.image-preview-dialog{max-width:min(94vw,700px);max-height:90vh;padding:8px;border-radius:18px;background:#fff}.image-preview-dialog img{display:block;max-width:100%;max-height:82vh;object-fit:contain;border-radius:12px}.toggle-switch{width:43px;height:26px;position:relative;flex:none;padding:0;border:0;border-radius:16px;background:#e7e7e5;cursor:pointer;transition:background .2s}.toggle-switch i{width:20px;height:20px;position:absolute;top:3px;left:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #5552;transition:transform .2s}.toggle-switch.on{background:#34c759}.toggle-switch.on i{transform:translateX(17px)}.history-setting-card{flex-wrap:wrap}.history-setting-card .chat-setting-copy{flex-basis:calc(100% - 60px)}.settings-row-action{padding:7px 12px;border:1px solid #e8e8e6;border-radius:16px;color:#77787a;background:#fff;font-size:10px;cursor:pointer}.settings-row-action.restart-action{color:#c17870}.chat-settings-overlay{z-index:38}.chat-settings-sheet{height:min(62dvh,480px)}.memory-panel{padding:17px}.contacts-overlay{position:fixed;inset:0;z-index:30;display:flex;justify-content:center;align-items:stretch;padding:0 12px;background:#28282a38;backdrop-filter:blur(8px)}.contacts-page{width:min(100%,560px);display:flex;flex-direction:column;margin:auto;max-height:min(90dvh,760px);padding:19px 20px 16px;border:1px solid #ffffffd9;border-radius:28px;background:#f5f4f2;box-shadow:0 24px 80px #25252525}.contacts-header{display:grid;grid-template-columns:40px 1fr 40px;align-items:center}.contacts-header>button{width:34px;height:34px;border:0;border-radius:50%;color:#76777a;background:#ffffffc9;font-size:27px;line-height:1;cursor:pointer}.contacts-header>div{text-align:center}.contacts-header>div>span{color:#aaa9a5;font-size:8px;letter-spacing:.18em}.contacts-header h2{margin:3px 0 0;color:#4c4d50;font-size:19px;font-weight:600}.contacts-header>i{width:34px}.contacts-intro{margin:16px 0 13px;color:#929294;text-align:center;font-size:11px}.contact-search{height:46px;flex:none;margin-bottom:10px;border-color:#fff;border-radius:25px;background:#fff}.contact-results{flex:1;min-height:100px;overflow:auto}.contact-row{width:100%;min-height:68px;display:flex;align-items:center;gap:11px;padding:8px 3px;border:0;border-bottom:1px solid #e8e7e4;background:transparent;text-align:left;cursor:pointer}.contact-avatar{width:45px;height:45px;position:relative;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;color:#696a6c;background:linear-gradient(145deg,#fff,var(--avatar-color));font-family:Georgia,serif;font-size:16px}.contact-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}.contact-copy strong{overflow:hidden;color:#4c4d50;font-size:12px;font-weight:550;text-overflow:ellipsis;white-space:nowrap}.contact-copy small{overflow:hidden;color:#a2a2a3;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.contact-add{padding:6px 10px;border:1px solid #e1dfda;border-radius:18px;color:#767772;background:#ffffffa8;font-size:9px;white-space:nowrap}.contact-add.added{border-color:#e8e7e4;color:#aaa9a5;background:transparent}.contacts-empty{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#858589;text-align:center}.contacts-empty>span{width:42px;height:42px;display:grid;place-items:center;margin-bottom:10px;border-radius:50%;color:#aaa99e;background:#ffffffc9;font-size:18px}.contacts-empty strong{font-size:12px;font-weight:550}.contacts-empty p{max-width:240px;margin:6px 0;color:#a3a3a4;font-size:10px;line-height:1.6}.contacts-done{height:40px;flex:none;margin-top:12px;border:0;border-radius:22px;color:#5d5e60;background:#e6e5e2;font-size:11px;cursor:pointer}.contacts-fade-enter-active,.contacts-fade-leave-active{transition:opacity .2s,transform .2s}.contacts-fade-enter-from,.contacts-fade-leave-to{opacity:0;transform:translateY(8px)}.bottom-area{flex:none}.bottom-tools{display:flex;align-items:center;gap:12px;margin-bottom:8px}.news-search{height:62px;min-width:0;flex:1;display:flex;align-items:center;gap:15px;padding:0 20px;border:1px solid #ffffff;border-radius:36px;color:#696a6d;background:#ffffffd9;box-shadow:0 8px 25px #3333330a;text-align:left;cursor:pointer}.news-search svg{width:25px;height:25px;flex:none;fill:none;stroke:#333438;stroke-width:1.8;stroke-linecap:round}.news-search span{font-size:15px}.compose-fab{width:62px;height:62px;flex:none;display:grid;place-items:center;border:1px solid #ffffff;border-radius:50%;color:#52545a;background:#ffffffdf;box-shadow:0 8px 25px #3333330a;cursor:pointer}.compose-fab svg{width:27px;fill:currentColor;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}.compose-fab svg path:first-child{stroke:none}.bottom-nav{display:grid;grid-template-columns:repeat(3,1fr);align-items:center}.bottom-nav button{cursor:pointer}.conversation-overlay{position:fixed;inset:0;z-index:25;display:flex;justify-content:center}.conversation-page{width:min(100%,620px);height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 30px)}.conversation-header{height:96px;position:relative;flex:none;display:flex;align-items:flex-start;justify-content:space-between}.conversation-header .back-button,.dialog-more{width:54px;height:54px;display:grid;place-items:center;border:0;border-radius:50%;color:#08090a;background:#fff;box-shadow:0 8px 28px #0000000d;cursor:pointer}.conversation-header .back-button svg{width:30px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.conversation-identity{position:absolute;left:50%;top:13px;display:flex;flex-direction:column;align-items:center;transform:translateX(-50%);z-index:2}.conversation-identity.couple-mode{top:8px;display:grid;grid-template-columns:76px 112px 76px;grid-template-rows:76px auto;column-gap:5px;row-gap:0;justify-items:center;align-items:center}.dialog-avatar{width:94px;height:94px;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#9caecc}.couple-mode .dialog-avatar{width:76px;height:76px}.dialog-avatar img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}.dialog-avatar>svg{width:100%;height:100%}.couple-avatar{background-color:#e7e3dd;background-image:linear-gradient(145deg,#ede8e1,#d8d8d2);background-position:center;background-size:cover;color:#77736d;font-size:23px}.heartbeat-wave{width:112px;height:64px;display:flex;align-items:center;justify-content:center;gap:3px;grid-column:2;grid-row:1}.heartbeat-wave i{width:3px;height:6px;flex:none;border-radius:3px;background:#171717;transform-origin:center;animation:heartbeat-wave 1.1s cubic-bezier(.36,0,.64,1) infinite}.heartbeat-wave i:nth-child(1),.heartbeat-wave i:nth-child(11){height:5px;animation-delay:.02s}.heartbeat-wave i:nth-child(2),.heartbeat-wave i:nth-child(10){height:10px;animation-delay:.07s}.heartbeat-wave i:nth-child(3),.heartbeat-wave i:nth-child(9){height:17px;animation-delay:.12s}.heartbeat-wave i:nth-child(4),.heartbeat-wave i:nth-child(8){height:27px;animation-delay:.17s}.heartbeat-wave i:nth-child(5),.heartbeat-wave i:nth-child(7){height:40px;animation-delay:.22s}.heartbeat-wave i:nth-child(6){height:52px;animation-delay:.27s}@keyframes heartbeat-wave{0%,100%{transform:scaleY(.24);opacity:.45}50%{transform:scaleY(1);opacity:1}}.couple-mode .character-avatar{grid-column:1;grid-row:1}.couple-mode .couple-avatar{grid-column:3;grid-row:1}.couple-mode .identity-name{grid-column:1 / 4;grid-row:2;margin-top:-2px}.identity-name{position:relative;display:flex;align-items:center;margin-top:-8px;padding:7px 14px 8px 19px;border:1px solid #ffffffd9;outline:0;appearance:none;-webkit-appearance:none;border-radius:30px;color:#08090a;background:linear-gradient(135deg,#ffffffed,#f8f8f8d9);box-shadow:0 5px 22px #0000000a;backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);font-family:inherit;font-size:19px;font-weight:750;white-space:nowrap;cursor:pointer}.identity-name:focus-visible{outline:2px solid #d8d8d8;outline-offset:2px}.identity-name i{margin-left:5px;color:#aeb1b3;font-size:25px;font-style:normal}.dialog-more svg{width:31px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.message-list{flex:1;min-height:0;overflow:auto;padding:111px 0 18px;scrollbar-width:none}.load-older-messages{display:block;margin:0 auto 14px;padding:2px 0;border:0;color:#8d8d91;background:transparent;font:inherit;font-size:11px;line-height:1.3;cursor:pointer}.day-label{display:none}.message-row{width:100%;min-width:0;display:flex;align-items:flex-end;gap:0;margin:0 0 12px}.message-row.them{justify-content:flex-start}.message-row.me{justify-content:flex-end;flex-wrap:wrap}.tiny-avatar{display:none}.message-content-stack{width:88%;max-width:88%;min-width:0;flex:0 1 88%;display:flex;flex-direction:column;align-items:flex-start;gap:7px}.message-row.them .message-content-stack{min-width:0}.message-row.me .message-content-stack{align-items:flex-end}.message-bubble{position:relative;display:block;box-sizing:border-box;width:fit-content;max-width:100%;min-width:0;flex:0 1 auto;margin:0;padding:13px 17px;border-radius:27px;color:#111;background:#e9e9eb;font-family:"Source Han Sans SC","思源黑体","Noto Sans SC",sans-serif;font-size:18px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}.character-status-card{width:min(270px,100%);display:flex;flex-direction:column;gap:9px;padding:11px 13px;border:1px solid #eeece8;border-radius:20px;background:linear-gradient(145deg,#fbfaf8,#f3f1ed);box-shadow:0 5px 16px #71695c0d;animation:status-card-in .2s ease-out}.status-card-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:1px;color:#aaa39a;font-size:8px;letter-spacing:.16em}.status-card-heading i{color:#b8ad9d;font-size:12px;font-style:normal}.status-metric{display:grid;grid-template-columns:47px 1fr 24px;align-items:center;gap:8px;color:#817c74;font-size:9px}.status-metric strong{color:#777169;text-align:right;font-size:9px;font-weight:600;font-variant-numeric:tabular-nums}.status-track{height:5px;overflow:hidden;border-radius:8px;background:#e9e6e0}.status-track i{height:100%;display:block;border-radius:inherit;background:#b5bfae;transition:width .35s ease}.status-metric.anger .status-track i{background:#d1b2a9}.status-metric.sadness .status-track i{background:#b2bdc9}@keyframes status-card-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}.message-row.them .message-bubble:after,.message-row.me .message-bubble:after{content:"";position:absolute;bottom:-7px;width:17px;height:18px;background:inherit;clip-path:path("M 0 0 C 1 8 4 13 17 18 C 11 13 10 7 10 0 Z");pointer-events:none}.message-row.them.has-tail .message-bubble:after,.message-row.me.has-tail .message-bubble:after{display:block}.message-row.them:not(.has-tail) .message-bubble:after,.message-row.me:not(.has-tail) .message-bubble:after{display:none}.message-row.them .message-bubble:after{left:7px;transform:scaleX(-1)}.message-row.me .message-bubble{border-radius:27px;color:#fff;background:#35a9ed}.message-row.me .message-bubble:after{right:7px}.message-row time{display:none}.message-row.me time{display:block;flex-basis:100%;padding:4px 8px 0 0;color:#8d8d91;text-align:right;font-size:13px;font-weight:600}.message-row.me .delivery-status{display:block;flex-basis:100%;margin-top:-4px;padding-right:8px;color:#99999d;text-align:right;font-size:11px;font-weight:500}/* 朋友圈动态：白色卡片，细分割，操作栏为图标与数字 */
+.memory-icon,.couple-icon,.status-icon,.history-icon,.image-setting-card .image-icon,.image-quality-icon{color:#fff!important;background:#85898e!important}.history-icon{color:#dd8075;background:#fff0ed}.remark-setting-card .chat-setting-copy{align-items:stretch}.chat-remark-input{width:100%;height:36px;box-sizing:border-box;margin-top:5px;padding:0 11px;border:1px solid #e8e7e3;border-radius:12px;outline:0;color:#55565a;background:#f8f8f6;box-shadow:inset 0 1px 3px #55555508;font:inherit;font-size:11px;transition:border-color .18s,box-shadow .18s,background .18s}.chat-remark-input::placeholder{color:#b3b2ae}.chat-remark-input:focus{border-color:#b8d7c0;background:#fff;box-shadow:0 0 0 3px #7bc88b1c}.memory-setting-card .memory-input-wrap{width:91px;height:36px;flex:none;gap:4px;padding:0 9px;border-radius:15px;background:#f5f5f3}.memory-input-wrap input{width:100%;min-width:0;border:0;outline:0;color:#595a5d;background:transparent;font:inherit;font-size:13px}.memory-input-wrap span{flex:none;color:#97989a;font-size:10px}.image-setting-card .image-icon{color:#6f9dcb;background:#edf5ff}.image-quality-setting-card{align-items:flex-start}.image-quality-icon{color:#9b85c8;background:#f3efff}.image-quality-setting-card select{width:100%;height:34px;margin-top:4px;padding:0 9px;border:1px solid #e8e7e3;border-radius:11px;outline:0;color:#68696c;background:#fff;font:inherit;font-size:11px}.hidden-image-input{display:none}.image-message-card{display:block;width:min(280px,100%);padding:0;border:0;border-radius:13px;overflow:hidden;background:#f2f2f2;cursor:zoom-in}.image-preview-overlay{align-items:center}.image-preview-close{position:absolute;top:calc(env(safe-area-inset-top) + 18px);right:18px;width:36px;height:36px;border:0;border-radius:50%;color:#555;background:#fff;font-size:25px;line-height:1;cursor:pointer}.image-preview-dialog{max-width:min(94vw,700px);max-height:90vh;padding:8px;border-radius:18px;background:#fff}.image-preview-dialog img{display:block;max-width:100%;max-height:82vh;object-fit:contain;border-radius:12px}.toggle-switch{width:43px;height:26px;position:relative;flex:none;padding:0;border:0;border-radius:16px;background:#e7e7e5;cursor:pointer;transition:background .2s}.toggle-switch i{width:20px;height:20px;position:absolute;top:3px;left:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #5552;transition:transform .2s}.toggle-switch.on{background:#34c759}.toggle-switch.on i{transform:translateX(17px)}.history-setting-card{flex-wrap:wrap}.history-setting-card .chat-setting-copy{flex-basis:calc(100% - 60px)}.memory-panel{padding:17px}.contacts-overlay{position:fixed;inset:0;z-index:30;display:flex;justify-content:center;align-items:stretch;padding:0 12px;background:#28282a38;backdrop-filter:blur(8px)}.contacts-page{width:min(100%,560px);display:flex;flex-direction:column;margin:auto;max-height:min(90dvh,760px);padding:19px 20px 16px;border:1px solid #ffffffd9;border-radius:28px;background:#f5f4f2;box-shadow:0 24px 80px #25252525}.contacts-header{display:grid;grid-template-columns:40px 1fr 40px;align-items:center}.contacts-header>button{width:34px;height:34px;border:0;border-radius:50%;color:#76777a;background:#ffffffc9;font-size:27px;line-height:1;cursor:pointer}.contacts-header>div{text-align:center}.contacts-header>div>span{color:#aaa9a5;font-size:8px;letter-spacing:.18em}.contacts-header h2{margin:3px 0 0;color:#4c4d50;font-size:19px;font-weight:600}.contacts-header>i{width:34px}.contacts-intro{margin:16px 0 13px;color:#929294;text-align:center;font-size:11px}.contact-search{height:46px;flex:none;margin-bottom:10px;border-color:#fff;border-radius:25px;background:#fff}.contact-results{flex:1;min-height:100px;overflow:auto}.contact-row{width:100%;min-height:68px;display:flex;align-items:center;gap:11px;padding:8px 3px;border:0;border-bottom:1px solid #e8e7e4;background:transparent;text-align:left;cursor:pointer}.contact-avatar{width:45px;height:45px;position:relative;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;color:#696a6c;background:linear-gradient(145deg,#fff,var(--avatar-color));font-family:Georgia,serif;font-size:16px}.contact-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}.contact-copy strong{overflow:hidden;color:#4c4d50;font-size:12px;font-weight:550;text-overflow:ellipsis;white-space:nowrap}.contact-copy small{overflow:hidden;color:#a2a2a3;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.contact-add{padding:6px 10px;border:1px solid #e1dfda;border-radius:18px;color:#767772;background:#ffffffa8;font-size:9px;white-space:nowrap}.contact-add.added{border-color:#e8e7e4;color:#aaa9a5;background:transparent}.contacts-empty{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#858589;text-align:center}.contacts-empty>span{width:42px;height:42px;display:grid;place-items:center;margin-bottom:10px;border-radius:50%;color:#aaa99e;background:#ffffffc9;font-size:18px}.contacts-empty strong{font-size:12px;font-weight:550}.contacts-empty p{max-width:240px;margin:6px 0;color:#a3a3a4;font-size:10px;line-height:1.6}.contacts-done{height:40px;flex:none;margin-top:12px;border:0;border-radius:22px;color:#5d5e60;background:#e6e5e2;font-size:11px;cursor:pointer}.contacts-fade-enter-active,.contacts-fade-leave-active{transition:opacity .2s,transform .2s}.contacts-fade-enter-from,.contacts-fade-leave-to{opacity:0;transform:translateY(8px)}.bottom-area{flex:none}.bottom-tools{display:flex;align-items:center;gap:12px;margin-bottom:8px}.news-search{height:62px;min-width:0;flex:1;display:flex;align-items:center;gap:15px;padding:0 20px;border:1px solid #ffffff;border-radius:36px;color:#696a6d;background:#ffffffd9;box-shadow:0 8px 25px #3333330a;text-align:left;cursor:pointer}.news-search svg{width:25px;height:25px;flex:none;fill:none;stroke:#333438;stroke-width:1.8;stroke-linecap:round}.news-search span{font-size:15px}.compose-fab{width:62px;height:62px;flex:none;display:grid;place-items:center;border:1px solid #ffffff;border-radius:50%;color:#52545a;background:#ffffffdf;box-shadow:0 8px 25px #3333330a;cursor:pointer}.compose-fab svg{width:27px;fill:currentColor;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}.compose-fab svg path:first-child{stroke:none}.bottom-nav{display:grid;grid-template-columns:repeat(3,1fr);align-items:center}.bottom-nav button{cursor:pointer}.conversation-overlay{position:fixed;inset:0;z-index:25;display:flex;justify-content:center}.conversation-page{width:min(100%,620px);height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 30px)}.conversation-header{height:96px;position:relative;flex:none;display:flex;align-items:flex-start;justify-content:space-between}.conversation-header .back-button,.dialog-more{width:54px;height:54px;display:grid;place-items:center;border:0;border-radius:50%;color:#08090a;background:#fff;box-shadow:0 8px 28px #0000000d;cursor:pointer}.conversation-header .back-button svg{width:30px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.conversation-identity{position:absolute;left:50%;top:13px;display:flex;flex-direction:column;align-items:center;transform:translateX(-50%);z-index:2}.conversation-identity.couple-mode{top:8px;display:grid;grid-template-columns:76px 112px 76px;grid-template-rows:76px auto;column-gap:5px;row-gap:0;justify-items:center;align-items:center}.dialog-avatar{width:94px;height:94px;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#9caecc}.couple-mode .dialog-avatar{width:76px;height:76px}.dialog-avatar img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}.dialog-avatar>svg{width:100%;height:100%}.couple-avatar{background-color:#e7e3dd;background-image:linear-gradient(145deg,#ede8e1,#d8d8d2);background-position:center;background-size:cover;color:#77736d;font-size:23px}.heartbeat-wave{width:112px;height:64px;display:flex;align-items:center;justify-content:center;gap:3px;grid-column:2;grid-row:1}.heartbeat-wave i{width:3px;height:6px;flex:none;border-radius:3px;background:#171717;transform-origin:center;animation:heartbeat-wave 1.1s cubic-bezier(.36,0,.64,1) infinite}.heartbeat-wave i:nth-child(1),.heartbeat-wave i:nth-child(11){height:5px;animation-delay:.02s}.heartbeat-wave i:nth-child(2),.heartbeat-wave i:nth-child(10){height:10px;animation-delay:.07s}.heartbeat-wave i:nth-child(3),.heartbeat-wave i:nth-child(9){height:17px;animation-delay:.12s}.heartbeat-wave i:nth-child(4),.heartbeat-wave i:nth-child(8){height:27px;animation-delay:.17s}.heartbeat-wave i:nth-child(5),.heartbeat-wave i:nth-child(7){height:40px;animation-delay:.22s}.heartbeat-wave i:nth-child(6){height:52px;animation-delay:.27s}@keyframes heartbeat-wave{0%,100%{transform:scaleY(.24);opacity:.45}50%{transform:scaleY(1);opacity:1}}.couple-mode .character-avatar{grid-column:1;grid-row:1}.couple-mode .couple-avatar{grid-column:3;grid-row:1}.couple-mode .identity-name{grid-column:1 / 4;grid-row:2;margin-top:-2px}.identity-name{position:relative;display:flex;align-items:center;margin-top:-8px;padding:7px 14px 8px 19px;border:1px solid #ffffffd9;outline:0;appearance:none;-webkit-appearance:none;border-radius:30px;color:#08090a;background:linear-gradient(135deg,#ffffffed,#f8f8f8d9);box-shadow:0 5px 22px #0000000a;backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);font-family:inherit;font-size:19px;font-weight:750;white-space:nowrap;cursor:pointer}.identity-name:focus-visible{outline:2px solid #d8d8d8;outline-offset:2px}.identity-name i{margin-left:5px;color:#aeb1b3;font-size:25px;font-style:normal}.dialog-more svg{width:31px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.message-list{flex:1;min-height:0;overflow:auto;padding:111px 0 18px;scrollbar-width:none}.load-older-messages{display:block;margin:0 auto 14px;padding:2px 0;border:0;color:#8d8d91;background:transparent;font:inherit;font-size:11px;line-height:1.3;cursor:pointer}.day-label{display:none}.message-row{width:100%;min-width:0;display:flex;align-items:flex-end;gap:0;margin:0 0 12px}.message-row.them{justify-content:flex-start}.message-row.me{justify-content:flex-end;flex-wrap:wrap}.tiny-avatar{display:none}.message-content-stack{width:88%;max-width:88%;min-width:0;flex:0 1 88%;display:flex;flex-direction:column;align-items:flex-start;gap:7px}.message-row.them .message-content-stack{min-width:0}.message-row.me .message-content-stack{align-items:flex-end}.message-bubble{position:relative;display:block;box-sizing:border-box;width:fit-content;max-width:100%;min-width:0;flex:0 1 auto;margin:0;padding:13px 17px;border-radius:27px;color:#111;background:#e9e9eb;font-family:"Source Han Sans SC","思源黑体","Noto Sans SC",sans-serif;font-size:18px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}.character-status-card{width:min(270px,100%);display:flex;flex-direction:column;gap:9px;padding:11px 13px;border:1px solid #eeece8;border-radius:20px;background:linear-gradient(145deg,#fbfaf8,#f3f1ed);box-shadow:0 5px 16px #71695c0d;animation:status-card-in .2s ease-out}.status-card-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:1px;color:#aaa39a;font-size:8px;letter-spacing:.16em}.status-card-heading i{color:#b8ad9d;font-size:12px;font-style:normal}.status-metric{display:grid;grid-template-columns:47px 1fr 24px;align-items:center;gap:8px;color:#817c74;font-size:9px}.status-metric strong{color:#777169;text-align:right;font-size:9px;font-weight:600;font-variant-numeric:tabular-nums}.status-track{height:5px;overflow:hidden;border-radius:8px;background:#e9e6e0}.status-track i{height:100%;display:block;border-radius:inherit;background:#b5bfae;transition:width .35s ease}.status-metric.anger .status-track i{background:#d1b2a9}.status-metric.sadness .status-track i{background:#b2bdc9}@keyframes status-card-in{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}.message-row.them .message-bubble:after,.message-row.me .message-bubble:after{content:"";position:absolute;bottom:-7px;width:17px;height:18px;background:inherit;clip-path:path("M 0 0 C 1 8 4 13 17 18 C 11 13 10 7 10 0 Z");pointer-events:none}.message-row.them.has-tail .message-bubble:after,.message-row.me.has-tail .message-bubble:after{display:block}.message-row.them:not(.has-tail) .message-bubble:after,.message-row.me:not(.has-tail) .message-bubble:after{display:none}.message-row.them .message-bubble:after{left:7px;transform:scaleX(-1)}.message-row.me .message-bubble{border-radius:27px;color:#fff;background:#35a9ed}.message-row.me .message-bubble:after{right:7px}.message-row time{display:none}.message-row.me time{display:block;flex-basis:100%;padding:4px 8px 0 0;color:#8d8d91;text-align:right;font-size:13px;font-weight:600}.message-row.me .delivery-status{display:block;flex-basis:100%;margin-top:-4px;padding-right:8px;color:#99999d;text-align:right;font-size:11px;font-weight:500}/* 朋友圈动态：白色卡片，细分割，操作栏为图标与数字 */
 .moment-trash-button {
   width: 28px;
   height: 28px;
@@ -3913,45 +3931,58 @@ function dismissFriendRequest(request) {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.24);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(20, 22, 26, 0.32);
 }
 .friend-request-sheet {
+  position: relative;
   width: 100%;
-  max-width: 460px;
-  max-height: 70vh;
+  max-width: 480px;
+  max-height: 72vh;
   overflow: auto;
-  margin: 0 10px 12px;
-  padding: 18px 16px 14px;
-  border-radius: 26px;
+  padding: 8px 20px calc(env(safe-area-inset-bottom) + 20px);
+  border-radius: 22px 22px 0 0;
   background: #ffffff;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.12);
   color: #1c1c1e;
+  animation: friend-sheet-up 0.24s ease-out;
+}
+@keyframes friend-sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.friend-request-grabber {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 2px;
+  background: #d1d1d6;
 }
 .friend-request-sheet header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 .friend-request-sheet h2 {
+  margin: 0;
   font-size: 17px;
   font-weight: 600;
 }
-.friend-request-sheet header button {
-  width: 30px;
-  height: 30px;
+.friend-request-close {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: #f2f2f7;
+  background: transparent;
   color: #8e8e93;
-  font-size: 20px;
-  line-height: 1;
   cursor: pointer;
 }
 .friend-request-empty {
-  padding: 24px 0;
+  margin: 0;
+  padding: 28px 0 12px;
   color: #8e8e93;
   font-size: 14px;
   text-align: center;
@@ -3959,19 +3990,20 @@ function dismissFriendRequest(request) {
 .friend-request-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .friend-request-list li {
   display: grid;
-  grid-template-columns: 40px 1fr auto auto;
+  grid-template-columns: 40px 1fr auto;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 18px;
-  background: #f2f2f7;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 0.5px solid #e5e5ea;
+}
+.friend-request-list li:last-child {
+  border-bottom: 0;
 }
 .friend-request-avatar {
   width: 40px;
@@ -3993,7 +4025,7 @@ function dismissFriendRequest(request) {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 .friend-request-copy strong {
   font-size: 15px;
@@ -4006,19 +4038,23 @@ function dismissFriendRequest(request) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.friend-request-actions {
+  display: flex;
+  gap: 8px;
+}
 .friend-request-ignore,
 .friend-request-accept {
-  height: 32px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 11px;
   border: 0;
-  border-radius: 999px;
-  font-size: 13px;
+  border-radius: 14px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 .friend-request-ignore {
-  background: #e5e5ea;
-  color: #1c1c1e;
+  background: #f2f2f7;
+  color: #6e6e73;
 }
 .friend-request-accept {
   background: #34c759;
@@ -4087,7 +4123,20 @@ function dismissFriendRequest(request) {
 .reply-status{margin:0 20px 8px;color:#99918a;font-size:12px}.receive-button{width:34px;height:36px;flex:none;display:grid;place-items:center;padding:0;border:0;border-radius:50%;color:#303134;background:transparent;cursor:pointer}.receive-button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}.receive-button:disabled{opacity:.35;cursor:not-allowed}.reply-error{color:#b46f66}
 .acrylic-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;background:#24242438;backdrop-filter:blur(10px) saturate(1.15);-webkit-backdrop-filter:blur(10px) saturate(1.15)}
 .message-menu-backdrop{position:fixed;inset:0;z-index:100;background:#00000008}.message-menu-group{position:fixed;z-index:1;width:min(280px,calc(100vw - 24px));max-height:min(82dvh,480px);display:flex;flex-direction:column;gap:8px;transform-origin:var(--menu-origin-x) var(--menu-origin-y);animation:message-pop-in .48s cubic-bezier(.16,1.35,.35,1) both;filter:drop-shadow(0 18px 32px #1113)}.reaction-picker{height:52px;flex:none;display:flex;align-items:center;justify-content:space-around;padding:0 8px;border:1px solid #ffffffb8;border-radius:28px;background:#ffffffa8;box-shadow:inset 0 1px #ffffffb0;backdrop-filter:blur(26px) saturate(1.55);-webkit-backdrop-filter:blur(26px) saturate(1.55)}.reaction-picker button{width:38px;height:40px;padding:0;border:0;border-radius:50%;background:transparent;font-size:25px;cursor:pointer;transition:transform .15s}.reaction-picker button:active{transform:scale(1.22)}.message-action-sheet{overflow:auto;padding:6px 16px;border:1px solid #ffffffb8;border-radius:18px;background:linear-gradient(145deg,#ffffffc9,#f7f7f7a8);box-shadow:inset 0 1px #ffffffc9;backdrop-filter:blur(30px) saturate(1.55);-webkit-backdrop-filter:blur(30px) saturate(1.55);color:#262626;scrollbar-width:thin}.message-action-title{margin:4px 0 8px;color:#8e8e93;text-align:left;font-size:13px}.message-action-sheet>button{width:100%;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0;border:0;border-bottom:1px solid #ffffff70;background:transparent;color:#262626;text-align:left;font-size:16px;font-weight:400;cursor:pointer}.message-action-sheet>button:last-child{border:0}.message-action-sheet>button:active{color:#8e8e93}.message-action-sheet>button>span:last-child{color:#262626;font-size:18px}.message-action-sheet>button.message-delete-action,.message-action-sheet>button.message-delete-action>span:last-child{color:#ed4956}.message-action-sheet>button:disabled{opacity:.45}.message-action-sheet>button.message-cancel-action{height:46px;justify-content:center;margin-top:7px;border:0;border-radius:13px;font-weight:600}.message-edit-dialog{width:min(100%,440px);padding:18px;border:1px solid #ffffffc9;border-radius:28px;background:linear-gradient(145deg,#ffffffed,#f4f3f0e8);box-shadow:0 22px 70px #17171730;backdrop-filter:blur(28px) saturate(1.35);-webkit-backdrop-filter:blur(28px) saturate(1.35);color:#484744;animation:message-sheet-in .22s ease-out}.message-reaction{position:absolute;right:2px;bottom:-12px;z-index:1;min-width:27px;height:24px;display:grid;place-items:center;padding:0 5px;border:2px solid #fff;border-radius:14px;background:#fff;box-shadow:0 2px 8px #00000018;font-size:15px;line-height:1}.message-row.me .message-reaction{right:auto;left:2px}.message-reaction.character-reaction{animation:character-reaction-pop .42s cubic-bezier(.18,.89,.32,1.35) both;transform-origin:center}
-.message-edit-dialog{align-self:center}.message-edit-dialog h3{margin:0 0 14px;font-size:16px;font-weight:600}.message-edit-dialog textarea{width:100%;resize:vertical;padding:12px;border:1px solid #e8e5df;border-radius:16px;outline:none;color:#4b4945;background:#ffffffc9;font:inherit;font-size:14px;line-height:1.5}.message-edit-dialog footer{display:flex;justify-content:flex-end;gap:9px;margin-top:14px}.message-edit-dialog footer button,.multi-delete-bar button{padding:9px 15px;border:0;border-radius:18px;color:#625f59;background:#eeece8;font-size:12px;cursor:pointer}.message-edit-dialog footer button:last-child{color:white;background:#8d9589}
+.multi-delete-bar button{padding:9px 15px;border:0;border-radius:18px;color:#625f59;background:#eeece8;font-size:12px;cursor:pointer}
+.message-edit-modal.message-edit-dialog footer.message-edit-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.message-edit-modal.message-edit-dialog footer.message-edit-actions button{height:44px;padding:0;border:0;border-radius:14px;font:inherit;font-size:15px;cursor:pointer;transition:transform .12s,opacity .15s}
+.message-edit-modal.message-edit-dialog footer.message-edit-actions button.message-edit-cancel{color:#6b6862;background:#f0eeea}
+.message-edit-modal.message-edit-dialog footer.message-edit-actions button.message-edit-save{color:#fff;background:linear-gradient(145deg,#6fa0d8,#4f7fc0);box-shadow:0 4px 12px #4f7fc033;font-weight:600}
+.message-edit-modal.message-edit-dialog footer.message-edit-actions button.message-edit-save:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.message-edit-modal.message-edit-dialog footer.message-edit-actions button:active{transform:scale(.97)}
+.message-edit-modal.message-edit-dialog textarea.message-edit-input{display:block;min-height:120px;padding:12px 14px;border:1px solid #e6e3dd;border-radius:14px;color:#3d3c39;background:#fbfaf8;font-size:15px;line-height:1.6;box-sizing:border-box}
+.message-edit-modal{width:min(calc(100vw - 32px),400px);padding:20px 20px 16px;border-radius:24px}
+.message-edit-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.message-edit-head strong{font-size:17px;font-weight:600;color:#2f2e2b}
+.message-edit-count{font-size:12px;color:#9a978f}
+.message-edit-modal .message-edit-input{display:block;width:100%;box-sizing:border-box;min-height:120px;padding:12px 14px;border:1px solid #e6e3dd;border-radius:14px;outline:none;resize:vertical;color:#3d3c39;background:#fbfaf8;font:inherit;font-size:15px;line-height:1.6;transition:border-color .15s,box-shadow .15s}
+.message-edit-modal .message-edit-input:focus{border-color:#a9bfdf;background:#fff;box-shadow:0 0 0 3px #5278bd1a}
 .multi-delete-bar{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;align-items:center;gap:10px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border:0;border-top:1px solid #e7e8e8;border-radius:0;background:#f8f8f8;color:#67645f;font-size:12px}.multi-delete-bar span{flex:1}.multi-delete-bar button{padding:8px 15px;border:0;border-radius:8px;box-shadow:none;font-size:13px;cursor:pointer}.multi-delete-bar button:disabled{opacity:.45}.multi-delete-button{color:#fff !important;background:#ed4956 !important}.multi-cancel-button{color:#777 !important;background:#e9e9e9 !important}
 
 :deep(.message-row.message-selected .message-bubble){transition:box-shadow .18s ease}
@@ -4260,7 +4309,7 @@ function dismissFriendRequest(request) {
 /* 朋友圈模板位于多个 scoped style 块中，深层组件选择器确保动态区样式实际命中 DOM。 */
 :deep(.moments-page){color:#343638}
 :deep(.moment-manage){display:flex;gap:10px;margin-top:5px}.moment-manage button{padding:2px 0;border:0;color:#899096;background:transparent;font:inherit;font-size:11px;cursor:pointer}
-:deep(.moment-post){display:flex;align-items:flex-start;gap:12px;margin:0 12px 12px;padding:16px 4px;border:0;border-radius:18px;background:transparent;box-shadow:none}
+:deep(.moment-post){display:flex;align-items:flex-start;gap:10px;margin:0 10px 6px;padding:10px 4px;border:0;border-radius:18px;background:transparent;box-shadow:none}
 :deep(.moment-avatar){width:40px;height:40px;flex:none;display:grid;place-items:center;overflow:hidden;border:0;border-radius:12px;color:#636366;background:#e5e5ea;font-size:15px;font-weight:600}
 :deep(.moment-avatar img){width:100%;height:100%;object-fit:cover}
 :deep(.moment-body){min-width:0;flex:1;color:#1c1c1e}
@@ -4367,7 +4416,7 @@ function dismissFriendRequest(request) {
 .moments-topbar{position:absolute;top:0;left:0;right:0;z-index:4;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.moments-topbar .back-button,.moments-topbar .round-action{color:#343638;background:transparent;box-shadow:none}.moments-topbar{height:calc(env(safe-area-inset-top) + 54px);box-sizing:border-box;padding-top:env(safe-area-inset-top)}
 .chat-content>.welcome{width:100%;text-align:left}
 .chat-content>.welcome .chat-list-back-button{align-self:flex-start}
-.moments-interval-control{padding:14px 16px 12px;border-bottom:1px solid rgba(0,0,0,.055);color:#5d625f}.moments-interval-control.disabled{opacity:.48}.moments-interval-heading,.moments-interval-custom{display:flex;align-items:center;justify-content:space-between;gap:14px}.moments-interval-heading{font-size:13px}.moments-interval-heading strong{color:#686e6a;font-size:13px;font-weight:600}.moments-interval-slider{width:100%;height:24px;display:block;margin:9px 0 3px;accent-color:#b9bfbb;cursor:pointer}.moments-interval-slider:disabled{cursor:not-allowed}.moments-interval-custom{font-size:12px}.moments-interval-custom input{width:84px;padding:7px 9px;border:1px solid #e3e5e3;border-radius:9px;background:rgba(255,255,255,.7);color:#555;text-align:right;font:inherit}.moments-interval-custom input:focus{outline:1px solid #c5cbc7}.moments-interval-control>small{display:block;margin-top:8px;color:#999;font-size:11px}.moments-page{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:rgb(var(--moments-surface-rgb)/.96);padding-top:0;padding-bottom:calc(env(safe-area-inset-bottom) + 72px);box-sizing:border-box}.moments-cover{height:min(48dvh,390px);min-height:280px;position:relative;margin-top:0;padding-top:calc(env(safe-area-inset-top) + 54px);box-sizing:border-box;background:linear-gradient(to bottom,transparent 66%,rgb(var(--moments-surface-rgb)/.10) 78%,rgb(var(--moments-surface-rgb)/.46) 89%,rgb(var(--moments-surface-rgb)/.88) 97%,rgb(var(--moments-surface-rgb)) 100%),var(--moments-cover-image,linear-gradient(145deg,#dedbd5,#b9b6b0));background-position:center;background-size:cover;cursor:pointer}.moments-cover-hint{position:absolute;right:18px;bottom:90px;color:#fff;font-size:12px;text-shadow:0 1px 8px #0008}.moments-profile{position:absolute;right:20px;bottom:-24px;display:flex;align-items:center;gap:12px;color:#fff;text-shadow:0 1px 5px #0006}.moments-profile strong{font-size:16px}.moments-avatar,.moment-avatar{width:68px;height:68px;display:grid;place-items:center;overflow:hidden;border:3px solid #fff;border-radius:50%;color:#777;background:#e8e5e0;font-size:20px}.moments-avatar img{width:100%;height:100%;object-fit:cover}.moments-feed{padding:40px 8px 24px}.moment-avatar{width:42px;height:42px;flex:none;border:0;font-size:14px}.moment-body{min-width:0;flex:1}.moment-body p{margin:7px 0;color:#333;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.moment-body small{display:block;margin-top:9px;color:#aaa;font-size:11px}.moment-image{display:block;max-width:100%;max-height:260px;margin-top:8px;border-radius:5px;object-fit:cover}.moments-empty{padding:20px 0;color:#aaa;text-align:center;font-size:12px}.moment-composer-backdrop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#0005;backdrop-filter:blur(6px)}.moment-composer{width:min(100%,480px);max-height:calc(100dvh - 40px);overflow:auto;padding:17px;border-radius:20px;background:#fff}.moment-composer header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.moment-composer header button{border:0;color:#777;background:transparent}.moment-composer .moment-publish{padding:7px 14px;border-radius:16px;color:#fff;background:#738b78}.moment-composer .moment-publish:disabled{opacity:.45}.moment-composer textarea{width:100%;min-height:130px;resize:vertical;box-sizing:border-box;border:0;outline:0;font:inherit;font-size:15px}.moment-composer-tools{display:flex;align-items:flex-end;gap:10px;margin:10px 0 16px}.moment-add-image{width:76px;height:76px;display:grid;place-items:center;padding:0;border:0;border-radius:5px;color:#85888a;background:#ededed;cursor:pointer}.moment-add-image svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.moment-tool-hint{padding-bottom:4px;color:#aaa;font-size:11px}.moment-image-preview{width:76px;height:76px;position:relative}.moment-image-preview img{width:100%;height:100%;border-radius:5px;object-fit:cover}.moment-image-preview button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border:0;border-radius:50%;color:white;background:#555;font-size:17px}.moment-option{min-height:48px;display:flex;align-items:center;gap:10px;border:0;border-bottom:1px solid #f0f0ef;color:#454746;background:transparent;text-align:left;font:inherit;font-size:13px;cursor:pointer}.moment-option-icon{width:22px;flex:none;color:#858b86;text-align:center;font-size:17px}.moment-option>span:nth-child(2){flex:none}.moment-option small{min-width:0;flex:1;overflow:hidden;color:#999;text-align:right;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.moment-option b{flex:none;color:#b6b8b6;font-size:19px;font-weight:400}.moment-option:active{background:#f8f9f7}.moment-friend-avatar{flex:none;overflow:hidden;font-size:14px}.moment-friend-avatar img{width:100%;height:100%;object-fit:cover}.moment-friend-avatar>span{display:grid;width:100%;height:100%;place-items:center}.moment-composer>input[type=file],.moments-page>input[type=file]{position:absolute!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;opacity:0!important;pointer-events:none!important;appearance:none!important;-webkit-appearance:none!important}.moment-subdialog-backdrop{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:18px;background:#0005;backdrop-filter:blur(6px)}.moment-subdialog{width:min(100%,420px);max-height:min(80dvh,620px);overflow:auto;padding:16px;border-radius:18px;background:#fff;box-shadow:0 16px 50px #0002}.moments-page .moment-composer-backdrop,.moments-page .moment-subdialog-backdrop{background:rgba(244,250,245,.72);backdrop-filter:none;-webkit-backdrop-filter:none}.moments-page .moment-composer,.moments-page .moment-subdialog{border:0;border-radius:24px;background:#fff;box-shadow:0 12px 36px rgba(75,115,84,.12)}.moments-page .moment-composer header,.moments-page .moment-subdialog header{margin-bottom:16px}.moments-page .moment-composer header button,.moments-page .moment-subdialog header button{min-height:36px;padding:0 12px;border:0;border-radius:18px;color:#568364;background:#eaf5ec;font:inherit;font-size:13px}.moments-page .moment-composer .moment-publish,.moments-page .moment-subdialog header button:last-child{color:#477b56;background:#dff1e3;font-weight:600}.moments-page .moment-composer .moment-publish:disabled{color:#7d9d84;background:#edf5ee}.moments-page .moment-choice{color:#46554a}.moments-page .moment-choice i{color:#5b9669}.moments-page .moment-subdialog{width:min(calc(100% - 32px),446px);padding:17px;box-sizing:border-box}.moments-page .moment-option,.moments-page .moment-choice{width:100%;box-sizing:border-box;border:0;border-radius:0;background:transparent}.moments-page .moment-option{min-height:48px;margin-top:0;padding:0}.moments-page .moment-choice{min-height:48px;margin:0;padding:0}.moments-page .moment-option:active,.moments-page .moment-choice:active{background:transparent}
+.moments-interval-control{padding:14px 16px 12px;border-bottom:1px solid rgba(0,0,0,.055);color:#5d625f}.moments-interval-control.disabled{opacity:.48}.moments-interval-heading,.moments-interval-custom{display:flex;align-items:center;justify-content:space-between;gap:14px}.moments-interval-heading{font-size:13px}.moments-interval-heading strong{color:#686e6a;font-size:13px;font-weight:600}.moments-interval-slider{width:100%;height:24px;display:block;margin:9px 0 3px;accent-color:#b9bfbb;cursor:pointer}.moments-interval-slider:disabled{cursor:not-allowed}.moments-interval-custom{font-size:12px}.moments-interval-custom input{width:84px;padding:7px 9px;border:1px solid #e3e5e3;border-radius:9px;background:rgba(255,255,255,.7);color:#555;text-align:right;font:inherit}.moments-interval-custom input:focus{outline:1px solid #c5cbc7}.moments-interval-control>small{display:block;margin-top:8px;color:#999;font-size:11px}.moments-page{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:rgb(var(--moments-surface-rgb)/.96);padding-top:0;padding-bottom:calc(env(safe-area-inset-bottom) + 72px);box-sizing:border-box}.moments-cover{height:min(36dvh,300px);min-height:200px;position:relative;margin-top:0;padding-top:calc(env(safe-area-inset-top) + 54px);box-sizing:border-box;background:linear-gradient(to bottom,transparent 66%,rgb(var(--moments-surface-rgb)/.10) 78%,rgb(var(--moments-surface-rgb)/.46) 89%,rgb(var(--moments-surface-rgb)/.88) 97%,rgb(var(--moments-surface-rgb)) 100%),var(--moments-cover-image,linear-gradient(145deg,#dedbd5,#b9b6b0));background-position:center;background-size:cover;cursor:pointer}.moments-cover-hint{position:absolute;right:18px;bottom:90px;color:#fff;font-size:12px;text-shadow:0 1px 8px #0008}.moments-profile{position:absolute;right:20px;bottom:-24px;display:flex;align-items:center;gap:12px;color:#fff;text-shadow:0 1px 5px #0006}.moments-profile strong{font-size:16px}.moments-avatar,.moment-avatar{width:68px;height:68px;display:grid;place-items:center;overflow:hidden;border:3px solid #fff;border-radius:50%;color:#777;background:#e8e5e0;font-size:20px}.moments-avatar img{width:100%;height:100%;object-fit:cover}.moments-feed{padding:14px 8px 16px}.moment-avatar{width:42px;height:42px;flex:none;border:0;font-size:14px}.moment-body{min-width:0;flex:1}.moment-body p{margin:4px 0;color:#333;font-size:12.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.moment-body small{display:block;margin-top:9px;color:#aaa;font-size:11px}.moment-image{display:block;max-width:100%;max-height:260px;margin-top:8px;border-radius:5px;object-fit:cover}.moments-empty{padding:12px 0;color:#aaa;text-align:center;font-size:11px}.moment-composer-backdrop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:#0005;backdrop-filter:blur(6px)}.moment-composer{width:min(100%,480px);max-height:calc(100dvh - 40px);overflow:auto;padding:17px;border-radius:20px;background:#fff}.moment-composer header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.moment-composer header button{border:0;color:#777;background:transparent}.moment-composer .moment-publish{padding:7px 14px;border-radius:16px;color:#fff;background:#738b78}.moment-composer .moment-publish:disabled{opacity:.45}.moment-composer textarea{width:100%;min-height:130px;resize:vertical;box-sizing:border-box;border:0;outline:0;font:inherit;font-size:15px}.moment-composer-tools{display:flex;align-items:flex-end;gap:10px;margin:10px 0 16px}.moment-add-image{width:76px;height:76px;display:grid;place-items:center;padding:0;border:0;border-radius:5px;color:#85888a;background:#ededed;cursor:pointer}.moment-add-image svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.moment-tool-hint{padding-bottom:4px;color:#aaa;font-size:11px}.moment-image-preview{width:76px;height:76px;position:relative}.moment-image-preview img{width:100%;height:100%;border-radius:5px;object-fit:cover}.moment-image-preview button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border:0;border-radius:50%;color:white;background:#555;font-size:17px}.moment-option{min-height:48px;display:flex;align-items:center;gap:10px;border:0;border-bottom:1px solid #f0f0ef;color:#454746;background:transparent;text-align:left;font:inherit;font-size:13px;cursor:pointer}.moment-option-icon{width:22px;flex:none;color:#858b86;text-align:center;font-size:17px}.moment-option>span:nth-child(2){flex:none}.moment-option small{min-width:0;flex:1;overflow:hidden;color:#999;text-align:right;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.moment-option b{flex:none;color:#b6b8b6;font-size:19px;font-weight:400}.moment-option:active{background:#f8f9f7}.moment-friend-avatar{flex:none;overflow:hidden;font-size:14px}.moment-friend-avatar img{width:100%;height:100%;object-fit:cover}.moment-friend-avatar>span{display:grid;width:100%;height:100%;place-items:center}.moment-composer>input[type=file],.moments-page>input[type=file]{position:absolute!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;opacity:0!important;pointer-events:none!important;appearance:none!important;-webkit-appearance:none!important}.moment-subdialog-backdrop{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:18px;background:#0005;backdrop-filter:blur(6px)}.moment-subdialog{width:min(100%,420px);max-height:min(80dvh,620px);overflow:auto;padding:16px;border-radius:18px;background:#fff;box-shadow:0 16px 50px #0002}.moments-page .moment-composer-backdrop,.moments-page .moment-subdialog-backdrop{background:rgba(244,250,245,.72);backdrop-filter:none;-webkit-backdrop-filter:none}.moments-page .moment-composer,.moments-page .moment-subdialog{border:0;border-radius:24px;background:#fff;box-shadow:0 12px 36px rgba(75,115,84,.12)}.moments-page .moment-composer header,.moments-page .moment-subdialog header{margin-bottom:16px}.moments-page .moment-composer header button,.moments-page .moment-subdialog header button{min-height:36px;padding:0 12px;border:0;border-radius:18px;color:#568364;background:#eaf5ec;font:inherit;font-size:13px}.moments-page .moment-composer .moment-publish,.moments-page .moment-subdialog header button:last-child{color:#477b56;background:#dff1e3;font-weight:600}.moments-page .moment-composer .moment-publish:disabled{color:#7d9d84;background:#edf5ee}.moments-page .moment-choice{color:#46554a}.moments-page .moment-choice i{color:#5b9669}.moments-page .moment-subdialog{width:min(calc(100% - 32px),446px);padding:17px;box-sizing:border-box}.moments-page .moment-option,.moments-page .moment-choice{width:100%;box-sizing:border-box;border:0;border-radius:0;background:transparent}.moments-page .moment-option{min-height:48px;margin-top:0;padding:0}.moments-page .moment-choice{min-height:48px;margin:0;padding:0}.moments-page .moment-option:active,.moments-page .moment-choice:active{background:transparent}
 .moments-topbar .topbar-spacer{flex:1}
 .moment-generation-error-backdrop{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.moment-generation-error-card{width:min(100%,480px);padding:26px 24px 22px;border-radius:24px;box-shadow:0 18px 55px rgba(32,55,43,.14)}.moment-generation-error-card header{margin-bottom:16px}.moment-generation-error-card header strong{font-size:19px;color:#343a36}.moment-generation-error-card p{margin:0;color:#626a65;font-size:15px;line-height:1.65;overflow-wrap:anywhere}.moment-generation-error-confirm{width:100%;min-height:46px;margin-top:22px;border:0;border-radius:14px;color:#fff;background:#648b70;font:inherit;font-size:15px;font-weight:600;cursor:pointer}.moment-generation-error-confirm:active{background:#52775e}.moment-choice{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;border:0;border-bottom:1px solid #eee;color:#444;background:#fff;text-align:left;font:inherit;font-size:14px}.moment-choice i{color:#718879;font-style:normal}.moment-picker-tip{color:#999;font-size:12px}.moment-friend-option{min-height:64px;display:flex;align-items:center;gap:14px;padding:8px 4px;border-bottom:0;font-size:14px}.moments-page .moment-friend-option{min-height:68px;gap:15px;padding:10px 6px;border:0}.moments-page .moment-friend-avatar{width:42px;height:42px;flex:none;border:2px solid #f2f7f1;box-shadow:0 2px 8px rgba(80,115,86,.1)}.moments-page .moment-friend-option input{width:18px;height:18px;margin:0 4px 0 0;accent-color:#78917e}.moments-page .moment-friend-option>span:last-child{line-height:1.5}.moment-friend-option input{accent-color:#78917e}.moment-friend-avatar{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;color:#68776c;background:#edf0eb}.moment-location-dialog{width:min(100%,500px)}.moment-map-preview{height:190px;position:relative;display:grid;place-items:center;overflow:hidden;margin:10px 0;border-radius:13px;background:#e9ede7}.moment-map-preview>span{z-index:1;color:#d35c4b;font-size:27px}.moment-map-preview small{position:absolute;bottom:10px;color:#737c73;font-size:10px}.moment-map-grid{position:absolute;inset:-30%;background:repeating-linear-gradient(25deg,transparent 0 32px,#fff 33px 36px,transparent 37px 70px),repeating-linear-gradient(115deg,transparent 0 48px,#d8dfd5 49px 52px,transparent 53px 90px)}.moment-location-search-row{display:flex;gap:7px}.moment-location-search{width:100%;min-height:40px;box-sizing:border-box;padding:8px 10px;border:1px solid #e6e6e6;border-radius:9px;outline:0;font:inherit;font-size:13px}.moment-location-search-row button,.moment-location-confirm{min-height:38px;padding:0 12px;border:0;border-radius:9px;color:#fff;background:#788f7e;font:inherit;font-size:12px}.moment-location-confirm{width:100%;margin:9px 0}.moment-location-confirm:disabled{opacity:.55}.moment-location-result{width:100%;padding:10px 0;border:0;border-bottom:1px solid #eee;color:#555;background:#fff;text-align:left;font:inherit;font-size:11px;line-height:1.5}
 .my-profile-card{display:flex;align-items:center;gap:15px;margin:10px 0 25px;padding:17px 16px;border:1px solid #e8ece9;border-radius:22px;background:linear-gradient(145deg,#ffffffed,#f5f8f6e8);box-shadow:0 9px 25px #30483e0b}.my-profile-avatar{width:64px;height:64px;flex:none;display:grid;place-items:center;overflow:hidden;padding:0;border:0;border-radius:50%;color:#779185;background:#e8eeeb;font-size:25px;font-weight:600}.my-profile-avatar img{width:100%;height:100%;object-fit:cover}.my-profile-copy{min-width:0;flex:1}.my-profile-copy strong{display:block;overflow:hidden;color:#3d4943;font-size:17px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.my-profile-copy p{display:-webkit-box;overflow:hidden;margin:5px 0 0;color:#78827c;font-size:12px;line-height:1.5;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.my-profile-copy p.empty-bio{color:#9a9f9b}.my-profile-edit{display:flex;align-items:center;gap:4px;flex:none;padding:8px 0 8px 6px;border:0;color:#648574;background:transparent;font:inherit;font-size:10px;letter-spacing:.02em;cursor:pointer}.my-profile-edit span{font-size:17px;line-height:1}
@@ -4446,9 +4495,32 @@ function dismissFriendRequest(request) {
 .bottom-nav button svg{width:21px;height:21px;stroke-width:1.6}
 .bottom-nav button:focus-visible,.chat-list-back-button:focus-visible,.chat-list-search-action:focus-visible{outline:2px solid #9bb4a9;outline-offset:-3px;border-radius:8px}
 /* 聊天列表右上角的创建群聊按钮，位于搜索按钮左侧，外观与搜索按钮一致。 */
-.chat-list-add-action{position:absolute;top:calc(env(safe-area-inset-top) + 6px);right:70px;z-index:5;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;color:#44464a;background:#ffffffa3;box-shadow:0 5px 18px #35445a12;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);cursor:pointer}
+
 .chat-list-add-action svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .chat-list-add-action:active{transform:scale(.94)}
+.chat-list-menu-backdrop{position:fixed;inset:0;z-index:1;background:transparent}
+.chat-list-menu{position:absolute;top:50px;right:0;z-index:3;min-width:132px;padding:6px;border:1px solid #ffffffd9;border-radius:16px;background:rgba(255,255,255,.96);box-shadow:0 12px 32px #35445a22;animation:message-sheet-in .18s ease-out}
+.chat-list-menu button{display:block;width:100%;height:40px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#2f3440;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.chat-list-menu button:active{background:#f0f2f5}
+.chat-list-top-actions{position:absolute;top:calc(env(safe-area-inset-top) + 6px);right:16px;z-index:5;display:flex;align-items:center;gap:8px}
+.chat-list-request-action{position:relative;width:30px;height:30px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#44464a;cursor:pointer}
+.chat-list-request-action:active{transform:scale(.92)}
+.chat-list-request-action b{position:absolute;top:-2px;right:-3px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;background:#ff3b30;color:#fff;font-size:10px;line-height:15px;text-align:center}
+.chat-list-add-wrap{position:relative}
+.chat-list-add-action{width:30px;height:30px;padding:0;border:0;background:transparent;color:#44464a;cursor:pointer}
+.chat-list-add-action:active{transform:scale(.92)}
+.chat-list-menu{right:0;top:36px}
+
+.conversation-status-pill{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;max-width:100%;margin-top:1px;padding:2px 8px;border-radius:999px;background:#eef1f5;color:#5d6675;font-size:11px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conversation-status-pill span{font-size:12px}
+.chat-list-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 24px;text-align:center;color:#8a909b}
+.chat-list-empty p{margin:0;color:#2f3440;font-size:15px;font-weight:600}
+.chat-list-empty span{font-size:13px;line-height:1.5}
+.chat-list-empty-actions{display:flex;gap:10px;margin-top:14px}
+.chat-list-empty-actions button{height:36px;padding:0 16px;border:0;border-radius:18px;background:#5278bd;color:#fff;font:inherit;font-size:13px;cursor:pointer}
+.chat-list-empty-actions button+button{background:#eef1f5;color:#3c4350}
+
+
 .group-speaker-name{display:block;margin:0 0 3px 2px;color:#8a8f96;font-size:11px;line-height:1.3}
 
 
@@ -4651,9 +4723,9 @@ function dismissFriendRequest(request) {
 :deep(.message-row.them .tiny-avatar),:deep(.message-row.me .tiny-avatar){width:40px;height:40px;flex:none;border:0!important;border-radius:50%;background:#edf3ff;font-size:0;color:transparent}
 :deep(.tiny-avatar){position:relative;isolation:isolate}
 :deep(.tiny-avatar img){position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;border-radius:inherit;object-fit:cover}
-:deep(.chat-setting-icon){box-shadow:none!important;border-radius:14px!important}
-:deep(.chat-setting-icon svg){fill:none!important;stroke:currentColor!important;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-:deep(.chat-setting-icon svg path){fill:none!important;stroke:currentColor!important}
+
+
+
 
 
 
@@ -4702,9 +4774,9 @@ function dismissFriendRequest(request) {
 :deep(.chat-setting-editor-card footer){display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
 :deep(.chat-setting-editor-card footer button){padding:9px 16px;border:0;border-radius:16px;color:#666;background:#f0f0f0;font:inherit;font-size:12px}
 :deep(.chat-setting-editor-card footer button[type=submit]){color:#fff;background:#5278bd}
-:deep(.history-action-row){width:100%;min-height:58px;justify-content:flex-start;gap:12px;padding:0 16px;border:1px solid #f2e4e4;color:#c94b50;background:#fffafa;text-align:left;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-:deep(.history-action-icon){width:22px;height:22px;display:grid;place-items:center;color:inherit}
-:deep(.history-action-icon svg){width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+
+
 :deep(.history-restart-row){color:#d14d52}
 :deep(.history-confirm-overlay){align-items:center!important;padding:20px}
 :deep(.history-confirm-dialog){width:min(100%,320px);height:auto;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:24px 22px 20px;border:1px solid #f0eeee;border-radius:22px;background:#fff;box-shadow:0 18px 55px #0002;color:#424348}
@@ -4808,7 +4880,6 @@ function dismissFriendRequest(request) {
 :deep(.message-row.message-selected .message-bubble){box-shadow:0 0 0 2px var(--conversation-accent)!important}
 .conversation-overlay[data-conversation-theme="night"] :deep(.character-status-card),.conversation-overlay[data-conversation-theme="night"] 
 </style>
-<style scoped src="@/styles/chat-settings-refined.css"></style>
 <style scoped src="@/styles/preset-refined.css"></style>
 
 <style scoped>
@@ -4884,4 +4955,131 @@ function dismissFriendRequest(request) {
 @keyframes icon-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.icon-spin{animation:none}}
 .forward-more{width:100%;margin:0 0 8px;min-height:32px;border:0;border-radius:10px;background:#f2f2f7;color:#0a84ff;font:inherit;font-size:13px;cursor:pointer}
+/* 添加好友页：统一图标、留白与层级 */
+.friend-search-page{background:#fff;padding:calc(env(safe-area-inset-top) + 56px) 20px 20px}
+.friend-search-page .friend-search-header{height:calc(env(safe-area-inset-top) + 56px)!important;background:#fff;border:0;box-shadow:none}
+.friend-search-page .friend-search-header button{width:36px;height:36px;display:grid;place-items:center;padding:0;color:#1d2024;font-size:0}
+.friend-search-page .friend-search-header h2{color:#1d2024;font-size:16px;font-weight:600}
+.friend-search-page .friend-search-input{display:flex;align-items:center;gap:8px;height:40px;margin:6px 0 0;padding:0 14px;border:0;border-radius:12px;background:#f2f3f5}
+.friend-search-page .friend-search-input:focus-within{background:#eaecef}
+.friend-search-page .friend-search-input svg{width:16px;height:16px;flex:none;color:#8a8e94}
+.friend-search-page .friend-search-input input{font-size:14px;color:#1d2024}
+.friend-search-page .friend-search-input input::placeholder{color:#9a9ea4}
+.friend-search-page .friend-search-input button{width:20px;height:20px;display:grid;place-items:center;padding:0;color:#9a9ea4;font-size:16px}
+.friend-search-page .friend-search-hint{margin:12px 0 4px;color:#8a8e94;font-size:12px;line-height:1.5}
+.friend-search-page .friend-search-results{margin:0;padding:0}
+.friend-search-page .friend-search-row{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 0;border:0;border-bottom:0.5px solid #eceef0;background:transparent}
+.friend-search-page .friend-search-row:active{background:#f7f8f9}
+.friend-search-page .friend-search-avatar{width:44px;height:44px;border-radius:50%}
+.friend-search-page .friend-search-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.friend-search-page .friend-search-copy strong{font-size:15px;font-weight:600;color:#1d2024}
+.friend-search-page .friend-search-copy small{font-size:12px;color:#8a8e94}
+.friend-search-page .friend-search-arrow{display:grid;place-items:center;color:#c4c7cc;font-size:0}
+.friend-search-page .friend-search-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 0;color:#8a8e94;font-size:13px}
+
+/* 好友主页：居中的信息层级、角色颜色封面、整宽操作按钮 */
+.friend-profile-page .friend-profile-content{display:flex;flex-direction:column;align-items:center;min-height:100%;padding:0}
+.friend-profile-page .friend-profile-cover{width:100%;height:140px;flex:none}
+.friend-profile-page .friend-profile-main{display:flex;flex-direction:column;align-items:center;width:100%;box-sizing:border-box;margin-top:-44px;padding:0 24px 24px;text-align:center}
+.friend-profile-page .friend-profile-avatar{width:88px;height:88px;display:grid;place-items:center;overflow:hidden;border:4px solid #fff;border-radius:50%;background:#e9ecef center/cover no-repeat;color:#6b7078;font-size:30px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.friend-profile-page .friend-profile-main h3{margin:12px 0 4px;color:#1d2024;font-size:20px;font-weight:700}
+.friend-profile-page .friend-profile-id{margin:0;color:#8a8e94;font-size:12px}
+.friend-profile-page .friend-profile-bio{max-width:320px;margin:12px 0 0;color:#4a4f57;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.friend-profile-page .friend-add-button{width:100%;max-width:320px;height:44px;margin-top:22px;border:0;border-radius:14px;background:#1d2024;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.friend-profile-page .friend-add-button:active{transform:scale(.98)}
+.friend-profile-page .friend-add-button:disabled{opacity:.4;cursor:not-allowed}
+.friend-profile-page .friend-profile-added{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;max-width:320px;height:44px;margin-top:22px;border-radius:14px;background:#f2f3f5;color:#5d6269;font-size:14px;font-weight:600}
+.friend-profile-page .friend-profile-added svg{color:#34c759}
+
+/* 单聊设置页：与新建群聊、群设置统一的白底、细线分隔、深灰强调 */
+.chat-settings-page{position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;box-sizing:border-box;background:#fff;color:#1d2024;font-size:14px}
+.chat-settings-header{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:calc(env(safe-area-inset-top,0px) + 56px);padding:env(safe-area-inset-top,0px) 12px 0;background:#fff}
+.chat-settings-header>button{width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#1d2024;cursor:pointer}
+.chat-settings-header>div{text-align:center}
+.chat-settings-header h2{margin:0;font-size:17px;font-weight:600;color:#1d2024}
+.chat-settings-header>i{width:36px}
+.chat-settings-scroll{flex:1;min-height:0;overflow-y:auto;padding:8px 20px calc(env(safe-area-inset-bottom,0px) + 28px)}
+.chat-settings-intro{display:flex;align-items:center;gap:14px;padding:6px 0 12px}
+.chat-settings-intro h3{margin:2px 0 3px;font-size:16px;font-weight:600;color:#1d2024}
+.chat-settings-intro p{margin:0;color:#8a8e94;font-size:12px}
+.chat-settings-eyebrow{color:#a0a4aa;font-size:11px}
+.chat-settings-person{width:52px;height:52px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#f2f3f5;color:#5d6269;font-size:18px;font-weight:600}
+.chat-settings-person img{width:100%;height:100%;object-fit:cover}
+.chat-settings-group-title{margin:20px 0 4px}
+.chat-settings-group-title h3{margin:0;color:#8a8e94;font-size:12px;font-weight:500}
+.chat-settings-group{display:flex;flex-direction:column}
+.chat-settings-group .chat-setting-card{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:12px 0;border:0;border-bottom:0.5px solid #eceef0;background:transparent;text-align:left;color:#1d2024;font:inherit}
+.chat-settings-group .chat-setting-card:last-child{border-bottom:0}
+.chat-settings-group .chat-setting-card[role=button]{cursor:pointer}
+.chat-settings-group .chat-setting-card:active{background:#f7f8f9}
+.chat-setting-icon{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:10px;background:#f2f3f5;color:#5d6269}
+.chat-setting-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chat-setting-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.chat-setting-copy strong{font-size:14px;font-weight:600;color:#1d2024}
+.chat-setting-copy small{overflow:hidden;color:#8a8e94;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.chat-settings-footnote{margin:20px 0 0;color:#a0a4aa;font-size:11px;text-align:center}
+.settings-row-action{display:flex;align-items:center;justify-content:center;width:100%;height:42px;margin-top:6px;border:0;border-radius:12px;background:#f2f3f5;color:#1d2024;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.settings-row-action.restart-action{color:#e35a4f}
+
+/* 单聊设置页开关：恢复滑块定位与开启态位移 */
+.chat-settings-page .toggle-switch{flex:none;box-sizing:border-box;position:relative;width:51px;height:31px;min-width:51px;padding:0;border:0;border-radius:16px;background:#e9e9ea;cursor:pointer;transition:background .2s}
+.chat-settings-page .toggle-switch i{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.chat-settings-page .toggle-switch.on{background:#34c759}
+.chat-settings-page .toggle-switch.on i{transform:translateX(20px)}
+
+/* 聊天设置条目图标：浅灰底、灰色线条 */
+.chat-settings-page .chat-setting-icon{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:10px;background:#f2f3f5;color:#6b7078}
+.chat-settings-page .chat-setting-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* 我的页：与聊天列表一致的白底、细线分隔、灰色线条 */
+.my-page{min-height:100%;padding:0 20px 28px;background:#fff;color:#1d2024;box-sizing:border-box}
+.my-topbar{height:calc(env(safe-area-inset-top,0px) + 56px);display:flex;align-items:center;padding-top:env(safe-area-inset-top,0px)}
+.my-topbar h2{margin:0;font-size:17px;font-weight:600;color:#1d2024}
+.my-profile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0 18px}
+.my-profile-avatar{width:64px;height:64px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#f2f3f5;color:#5d6269;font-size:22px;font-weight:600}
+.my-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.my-profile strong{font-size:16px;font-weight:600;color:#1d2024}
+.my-section-title{margin:18px 0 4px;color:#8a8e94;font-size:12px}
+.my-list{display:flex;flex-direction:column}
+.my-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;box-sizing:border-box;padding:10px 0;border:0;border-bottom:0.5px solid #eceef0;background:transparent;text-align:left;color:#1d2024;font:inherit;cursor:pointer}
+.my-row:last-child{border-bottom:0}
+.my-row:active{background:#f7f8f9}
+.my-row-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.my-row-copy strong{font-size:14px;font-weight:600;color:#1d2024}
+.my-row-copy small{overflow:hidden;color:#8a8e94;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.my-chevron{flex:none;color:#c4c7cc;font-size:18px}
+.my-switch{position:relative;flex:none;width:51px;height:31px;border-radius:16px;background:#e9e9ea;transition:background .2s}
+.my-switch i{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.my-switch.on{background:#34c759}
+.my-switch.on i{transform:translateX(20px)}
+.my-row .sound-action,.my-page .sound-action{flex:none;margin:0 4px 0 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#8a8e94;font-size:12px;font-weight:400;cursor:pointer}
+.my-sub-overlay{position:fixed;inset:0;z-index:40;background:#fff}
+.my-sub-page{position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;color:#1d2024}
+.my-sub-header{flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;height:calc(env(safe-area-inset-top,0px) + 56px);padding:env(safe-area-inset-top,0px) 12px 0}
+.my-sub-header button{width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#1d2024;cursor:pointer}
+.my-sub-header h2{margin:0;text-align:center;font-size:17px;font-weight:600}
+.my-sub-body{flex:1;min-height:0;overflow-y:auto;padding:8px 20px 28px}
+
+/* 我的页铺满整屏：去掉外层渐变背景与左右留白，只影响我的页 */
+.chat-app:has(.my-page){background:#fff}
+.chat-app:has(.my-page)>.chat-content{width:100%;max-width:none;padding:0;margin:0}
+.my-page{width:100%;box-sizing:border-box}
+
+/* 我的页底部留出底栏高度，最后一项不被遮挡 */
+.chat-app:has(.my-page)>.chat-content .my-page{padding-bottom:calc(var(--bottom-nav-height) + 24px)}
+
+/* 朋友圈设置页：加大留白，开关采用 iOS 26 风格（圆润、半透明灰底、白色滑块带柔光） */
+.my-sub-body{padding:12px 24px 40px}
+.my-sub-list .my-row{padding:16px 0;min-height:64px}
+.my-sub-list .preference-note{margin:14px 0 8px;line-height:1.6}
+.my-sub-page .toggle-pill{width:52px;height:32px;padding:0;border:0;border-radius:16px;background:rgba(120,120,128,.16);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.04);transition:background .25s ease}
+.my-sub-page .toggle-pill i{width:28px;height:28px;top:2px;left:2px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.14),0 1px 1.5px rgba(0,0,0,.12);transition:transform .3s cubic-bezier(.3,1.25,.4,1)}
+.my-sub-page .toggle-pill.on{background:#34c759}
+.my-sub-page .toggle-pill.on i{transform:translateX(20px)}
+.my-sub-page .toggle-pill:active i{width:32px}
+.my-sub-page .toggle-pill.on:active i{transform:translateX(16px)}
+
+/* 群聊：发送者名称紧贴气泡（只影响带群名称的消息堆叠，不影响其他消息间距） */
+.message-content-stack:has(>.group-speaker-name){gap:2px}
+.group-speaker-name{margin:0 0 0 2px;line-height:1.2}
 </style>

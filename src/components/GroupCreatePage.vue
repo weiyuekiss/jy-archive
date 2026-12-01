@@ -1,6 +1,7 @@
 <script setup>
 // 新建群聊页：群头像、群名、群公告、选择成员、回复方式。提交时只把表单数据抛给父组件，由父组件写入群聊数据。
 import { computed, ref } from 'vue'
+import { ChevronLeft } from 'lucide-vue-next'
 import { GROUP_REPLY_MODES, DEFAULT_MAX_SPEAKERS } from '@/stores/groupChats'
 import { readSquareAvatar } from '@/components/groupAvatar'
 
@@ -56,7 +57,7 @@ function submit() {
 <template>
   <section class="group-create" role="dialog" aria-modal="true" aria-label="新建群聊">
     <header class="group-create-head">
-      <button type="button" class="group-create-back" aria-label="返回聊天列表" @click="emit('close')">‹</button>
+      <button type="button" class="group-create-back" aria-label="返回聊天列表" @click="emit('close')"><ChevronLeft :size="22" :stroke-width="1.8" /></button>
       <h2>新建群聊</h2>
       <button type="button" class="group-create-done" :disabled="!canCreate" @click="submit">完成</button>
     </header>
@@ -121,43 +122,41 @@ function submit() {
 </template>
 
 <style scoped>
-.group-create{position:fixed;inset:0;z-index:39;display:flex;flex-direction:column;box-sizing:border-box;background:#f7f7f7;color:#44464a;font-size:14px}
-.group-create-head{flex:none;box-sizing:border-box;display:grid;grid-template-columns:44px 1fr auto;grid-template-rows:52px;align-items:center;padding:env(safe-area-inset-top, 0px) 8px 0;border-bottom:1px solid #e9eaea;background:#fbfbfb}
-.group-create-head h2{align-self:center;text-align:center}
-.group-create-head .group-create-back{align-self:center;justify-self:start}
-.group-create-head h2{margin:0;font-size:16px;font-weight:650}
-.group-create-head .group-create-done{justify-self:end;align-self:center}
-.group-create-back{width:44px;height:44px;border:0;background:transparent;color:#44464a;font-size:30px;line-height:1;cursor:pointer}
-.group-create-done{min-width:56px;height:36px;border:0;border-radius:10px;color:#fff;background:#07c160;font-size:14px;font-weight:600;cursor:pointer}
-.group-create-done:disabled{background:#d6d8d8;cursor:default}
-.group-create-body{flex:1;min-height:0;overflow-y:auto;padding:18px 16px calc(env(safe-area-inset-bottom) + 28px);-webkit-overflow-scrolling:touch}
+.group-create{position:fixed;inset:0;z-index:39;display:flex;flex-direction:column;box-sizing:border-box;background:#fff;color:#1d2024;font-size:14px}
+.group-create-head{flex:none;box-sizing:border-box;display:grid;grid-template-columns:44px 1fr auto;align-items:center;height:calc(env(safe-area-inset-top, 0px) + 56px);padding:env(safe-area-inset-top, 0px) 12px 0;background:#fff}
+.group-create-head h2{margin:0;text-align:center;font-size:17px;font-weight:600;color:#1d2024}
+.group-create-back{width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#1d2024;cursor:pointer}
+.group-create-done{height:32px;min-width:56px;padding:0 14px;border:0;border-radius:16px;background:#1d2024;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.group-create-done:disabled{background:#e5e7ea;color:#a0a4aa;cursor:default}
+.group-create-body{flex:1;min-height:0;overflow-y:auto;padding:8px 20px calc(env(safe-area-inset-bottom) + 28px);-webkit-overflow-scrolling:touch}
 .visually-hidden-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.group-avatar-row{display:flex;align-items:center;gap:14px;margin-bottom:6px}
-.group-avatar-pick{width:72px;height:72px;flex:none;display:grid;place-items:center;padding:0;overflow:hidden;border:0;border-radius:18px;color:#9a9da1;background:#ececec;cursor:pointer}
+.group-avatar-row{display:flex;align-items:center;gap:14px;margin:4px 0 0}
+.group-avatar-pick{width:64px;height:64px;flex:none;display:grid;place-items:center;padding:0;overflow:hidden;border:0;border-radius:16px;color:#8a8e94;background:#f2f3f5;cursor:pointer}
 .group-avatar-pick img{width:100%;height:100%;object-fit:cover}
-.group-avatar-pick svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.group-avatar-hint{margin:0;color:#9a9da1;font-size:12px;line-height:1.5}
-.group-field{display:flex;flex-direction:column;gap:7px;margin-top:16px;padding:12px 14px;border-radius:14px;background:#fff}
-.group-field>span{color:#8a8d91;font-size:12px}
-.group-field input,.group-field textarea,.group-field select{border:0;outline:0;background:transparent;color:#44464a;font:inherit;resize:none}
+.group-avatar-pick svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.group-avatar-hint{margin:0;color:#8a8e94;font-size:12px;line-height:1.5}
+.group-field{display:flex;flex-direction:column;gap:4px;margin:0;padding:12px 0;border-bottom:0.5px solid #eceef0}
+.group-field>span{color:#8a8e94;font-size:12px}
+.group-field input,.group-field textarea,.group-field select{border:0;outline:0;background:transparent;color:#1d2024;font:inherit;font-size:15px;resize:none}
+.group-field input::placeholder,.group-field textarea::placeholder{color:#b4b8be}
 .group-field-inline{flex-direction:row;align-items:center;justify-content:space-between}
-.group-section-title{display:flex;align-items:baseline;justify-content:space-between;margin:24px 2px 9px;color:#8a8d91;font-size:12px}
-.group-section-title small{color:#a8abae}
-.group-member-list{margin:0;padding:0;list-style:none;border-radius:14px;overflow:hidden;background:#fff}
-.group-member-list li+li{border-top:1px solid #f0f0f0}
-.group-member-list label{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer}
+.group-section-title{display:flex;align-items:baseline;justify-content:space-between;margin:20px 0 6px;color:#8a8e94;font-size:12px}
+.group-section-title small{color:#a0a4aa}
+.group-member-list{margin:0;padding:0;list-style:none}
+.group-member-list li+li{border-top:0.5px solid #eceef0}
+.group-member-list label{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
 .group-member-list input{position:absolute;opacity:0;pointer-events:none}
-.group-member-avatar{width:36px;height:36px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:10px;color:#fff;background:var(--avatar-color);font-size:14px}
+.group-member-avatar{width:40px;height:40px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;color:#fff;background:var(--avatar-color);font-size:14px}
 .group-member-avatar img{width:100%;height:100%;object-fit:cover}
-.group-member-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.group-member-check{width:20px;height:20px;flex:none;border:1.5px solid #c9ccce;border-radius:50%}
-.group-member-list label.on .group-member-check{border-color:#07c160;background:#07c160;box-shadow:inset 0 0 0 4px #fff}
-.group-empty{margin:0;padding:14px;color:#a8abae;font-size:12px;background:#fff;border-radius:14px}
-.group-mode-list{display:flex;flex-direction:column;gap:8px}
-.group-mode-list label{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1.5px solid transparent;border-radius:14px;background:#fff;cursor:pointer}
-.group-mode-list label.on{border-color:#07c160}
+.group-member-name{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1d2024}
+.group-member-check{width:20px;height:20px;flex:none;border:1.5px solid #c4c7cc;border-radius:50%}
+.group-member-list label.on .group-member-check{border-color:#1d2024;background:#1d2024;box-shadow:inset 0 0 0 4px #fff}
+.group-empty{margin:0;padding:12px 0;color:#a0a4aa;font-size:12px}
+.group-mode-list{display:flex;gap:6px}
+.group-mode-list label{flex:1;display:flex;align-items:center;justify-content:center;height:36px;border-radius:10px;background:#f2f3f5;color:#5d6269;cursor:pointer}
+.group-mode-list label.on{background:#1d2024;color:#fff}
 .group-mode-list input{position:absolute;opacity:0;pointer-events:none}
-.group-mode-list strong{font-size:14px;font-weight:600}
-.group-mode-list small{color:#8a8d91;font-size:12px;line-height:1.5}
-.group-mode-hint{margin:8px 2px 0;color:#a8abae;font-size:11px;line-height:1.6}
+.group-mode-list strong{font-size:13px;font-weight:600}
+.group-mode-list small{display:none}
+.group-mode-hint{margin:8px 0 0;color:#a0a4aa;font-size:11px;line-height:1.6}
 </style>
