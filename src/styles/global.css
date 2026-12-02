@@ -1,4 +1,5 @@
-/* 全局字体：系统默认无衬线字体 */
+/* 全局字体：Chiron Hei HK VF（由 ZeoSeven 字体服务提供），统一各设备的中文显示 */
+@import url("https://fontsapi.zeoseven.com/547/main/result.css");
 
 :root {
   --cols: 4;                         /* 横向 4 格 */
@@ -23,7 +24,7 @@ body,
   min-height: 100vh;
   background: #f7f8fa;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  font-family: "Chiron Hei HK VF", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
   font-weight: normal;
   -webkit-user-select: none;
   user-select: none;
