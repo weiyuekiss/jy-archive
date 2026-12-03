@@ -6,6 +6,7 @@ import PhoneNoticeDialog from '@/components/phone/PhoneNoticeDialog.vue'
 import BackgroundNoticeDialog from '@/components/BackgroundNoticeDialog.vue'
 import ChatErrorDialog from '@/components/ChatErrorDialog.vue'
 import ReplyNoticeStack from '@/components/ReplyNoticeStack.vue'
+import OnboardingDialog from '@/components/OnboardingDialog.vue'
 import { dockApps, homeApps } from '@/apps'
 import { activeApp, closeApp } from '@/stores/desktop'
 import { theme, wallpaperCss, glassVars } from '@/stores/theme'
@@ -85,6 +86,7 @@ watch(statusThemeColor, (color) => {
   <KeepAlive>
     <component :is="activeApp?.page" v-if="activeApp" :key="activeApp.id" @close="closeApp" />
   </KeepAlive>
+  <OnboardingDialog v-if="!showWelcome" />
   <DesktopPet />
   <PhoneNoticeDialog />
   <BackgroundNoticeDialog />
