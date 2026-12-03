@@ -570,7 +570,7 @@ function cancelGenerate() {
 <style scoped>
 .mem-entry { margin: 14px 0 0; display: flex; justify-content: center; }
 .mem-backdrop { position: fixed; inset: 0; z-index: 320; display: grid; place-items: center; padding: 20px; box-sizing: border-box; background: rgba(0, 0, 0, .45); }
-.mem-card { width: min(100%, 380px); max-height: calc(100dvh - 40px); overflow: auto; box-sizing: border-box; padding: 22px; border-radius: 20px; background: #f7f8fa; color: #3c3c43; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; }
+.mem-card { width: min(100%, 380px); max-height: calc(100dvh - 40px); overflow: auto; box-sizing: border-box; padding: 22px; border-radius: 20px; background: #f7f8fa; color: #3c3c43; font-family: inherit; }
 .mem-card h2 { margin: 0 0 8px; font-size: 17px; font-weight: 600; }
 .mem-hint { margin: 0 0 12px; font-size: 13px; color: #8e8e93; line-height: 1.6; }
 .mem-error { margin: 0 0 10px; font-size: 13px; color: #d70015; line-height: 1.6; }
@@ -596,7 +596,7 @@ function cancelGenerate() {
   z-index: 30;
   background: #f4f4f6;
   color: #3c3c43;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  font-family: inherit;
   overflow: hidden;
 }
 

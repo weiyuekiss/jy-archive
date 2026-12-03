@@ -1,5 +1,5 @@
 /* 设置应用：iOS 26 风格。所有类名带 ios- 前缀，只在设置应用内使用。 */
-.settings-app{position:fixed;inset:0;z-index:20;overflow:hidden;background:#f2f2f7;color:#000;font-family:-apple-system,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+.settings-app{position:fixed;inset:0;z-index:20;overflow:hidden;background:#f2f2f7;color:#000;font-family:inherit;-webkit-font-smoothing:antialiased}
 .settings-app button,.settings-app input,.settings-app textarea,.settings-app select{font:inherit;color:inherit}
 .ios-screen{position:absolute;inset:0;overflow-y:auto;box-sizing:border-box;padding:0 16px calc(env(safe-area-inset-bottom) + 40px);-webkit-overflow-scrolling:touch}
 .backup-file-input{display:none}

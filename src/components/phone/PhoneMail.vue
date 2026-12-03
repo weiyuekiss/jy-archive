@@ -206,7 +206,7 @@ const paragraphs = computed(() => String(current.value?.text || '').split(/\n+/)
   flex-direction: column;
   background: #fff;
   color: #1b1b1b;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  font-family: inherit;
   overflow: hidden;
 }
 

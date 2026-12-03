@@ -80,7 +80,7 @@ export function loadPetSettings() {
       petSettings.voiceName = typeof saved.voiceName === 'string' ? saved.voiceName : ''
       petSettings.proactive = Boolean(saved.proactive)
       petSettings.name = typeof saved.name === 'string' && saved.name.trim() ? saved.name.trim().slice(0, 12) : DEFAULT_PET_NAME
-      petSettings.persona = typeof saved.persona === 'string' && saved.persona.trim() ? saved.persona.trim().slice(0, 300) : DEFAULT_PET_PERSONA
+      petSettings.persona = typeof saved.persona === 'string' && saved.persona.trim() ? saved.persona.trim().slice(0, 600) : DEFAULT_PET_PERSONA
       petSettings.pitch = clampNumber(saved.pitch, 0.5, 2, 1.3)
       petSettings.rate = clampNumber(saved.rate, 0.5, 2, 1.05)
 

@@ -10,6 +10,16 @@ const confirmAction = ref('')
 const draft = ref({ category: '重要记忆', content: '' })
 const touchStart = ref(null)
 const revealedId = ref('')
+const CATEGORY_STYLES = {
+  用户习惯: { color: '#5b8def', bg: '#eaf1fd', svg: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>' },
+  重要记忆: { color: '#f08a3c', bg: '#fdf1e6', svg: '<path d="M12 4.5l2.3 4.7 5.2.8-3.7 3.6.9 5.1L12 16.4l-4.7 2.3.9-5.1-3.7-3.6 5.2-.8z"/>' },
+  对话碎片: { color: '#34c759', bg: '#e8f8ee', svg: '<path d="M5 6.5h14v9H10l-4 3v-3H5z"/>' },
+  朋友圈记忆: { color: '#c07be0', bg: '#f6ecfb', svg: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><circle cx="9" cy="9.5" r="1.4"/><path d="M5 17l4.5-4 3 2.8 2-1.8 4.5 3.7"/>' },
+  手机记录: { color: '#8e8e93', bg: '#f0f0f3', svg: '<rect x="7" y="3.5" width="10" height="17" rx="2.5"/><path d="M11 17.5h2"/>' }
+}
+function categoryStyle(name) {
+  return CATEGORY_STYLES[name] || { color: '#8e8e93', bg: '#f0f0f3', svg: '<circle cx="12" cy="12" r="8.5"/>' }
+}
 const currentCharacter = computed(() => props.characters.find((item) => item.id === props.selectedCharacterId))
 const list = computed(() => props.memories[props.selectedCharacterId] || [])
 const filtered = computed(() => category.value === '全部' ? list.value : list.value.filter((item) => item.category === category.value))
@@ -28,7 +38,7 @@ function endSwipe(event) { if (!touchStart.value) return; const dx = event.chang
 <template>
   <div class="memory-overlay">
     <section class="memory-page" role="dialog" aria-modal="true" aria-label="角色长期记忆">
-      <header class="memory-header"><button type="button" aria-label="返回聊天配置" @click="emit('close')">‹</button><div><h1>长期记忆</h1><small>{{ currentCharacter?.name || '选择一个角色' }}</small></div><button class="header-clear" type="button" :disabled="!list.length" @click="confirmAction = 'all'">清空</button></header>
+      <header class="memory-header"><button type="button" aria-label="返回聊天配置" @click="emit('close')">‹</button><div class="memory-header-spacer" aria-hidden="true"></div><button class="header-clear" type="button" :disabled="!list.length" @click="confirmAction = 'all'">清空</button></header>
       <main class="memory-scroll">
         <div class="memory-character-label">记忆归属角色</div>
         <div class="character-selector"><button v-for="character in characters" :key="character.id" type="button" :class="{ active: character.id === selectedCharacterId }" @click="emit('select-character', character.id)"><span class="character-avatar" :style="character.avatar ? { backgroundImage: `url(${character.avatar})` } : {}">{{ character.avatar ? '' : (character.name || '角').slice(0, 1) }}</span><span>{{ character.name || '未命名角色' }}</span></button><p v-if="!characters.length" class="empty-hint">添加角色后，聊天中整理的记忆会显示在这里。</p></div>
@@ -38,7 +48,7 @@ function endSwipe(event) { if (!touchStart.value) return; const dx = event.chang
         <div v-if="!filtered.length" class="memory-empty"><span>✧</span><strong>这里还没有记忆</strong><p>{{ list.length ? '这个分类暂时没有记录。' : '随着你们的聊天，值得留存的内容会整理在这里。' }}</p></div>
         <article v-for="item in filtered" :key="item.id" class="memory-row-wrap" @touchstart.passive="startSwipe($event, item.id)" @touchend.passive="endSwipe($event)">
           <div class="memory-actions" :class="{ revealed: revealedId === item.id }"><button type="button" @click="beginEdit(item); revealedId = ''">编辑</button><button type="button" @click="confirmDelete(item); revealedId = ''">删除</button></div>
-          <div class="memory-row" :class="{ shifted: revealedId === item.id }"><div class="memory-row-meta"><span>{{ item.category }}</span><time>{{ new Date(item.updatedAt || item.createdAt || Date.now()).toLocaleDateString('zh-CN') }}</time><button type="button" class="row-more" :aria-label="`管理${item.category}记忆`" @click="revealedId = revealedId === item.id ? '' : item.id">···</button></div><p>{{ item.content }}</p><small v-if="item.sourceThrough">由聊天内容整理</small></div>
+          <div class="memory-row" :class="{ shifted: revealedId === item.id }"><div class="memory-row-head"><span class="memory-cat-icon" :style="{ '--cat-color': categoryStyle(item.category).color, '--cat-bg': categoryStyle(item.category).bg }" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" v-html="categoryStyle(item.category).svg"></svg></span><div class="memory-row-meta"><span>{{ item.category }}</span></div><time>{{ new Date(item.updatedAt || item.createdAt || Date.now()).toLocaleDateString('zh-CN') }}</time><button type="button" class="row-more" :aria-label="`管理${item.category}记忆`" @click="revealedId = revealedId === item.id ? '' : item.id">···</button></div><p>{{ item.content }}</p><small v-if="item.sourceThrough">由聊天内容整理</small></div>
         </article>
       </main>
       <div v-if="editingOpen" class="memory-modal-backdrop" @click.self="closeEdit"><section class="memory-modal" role="dialog" aria-modal="true" aria-label="编辑记忆"><h2>{{ editTarget ? '编辑记忆' : '添加记忆' }}</h2><label>记忆分类<select v-model="draft.category"><option v-for="item in categories.slice(1)" :key="item">{{ item }}</option></select></label><label>记忆内容<textarea v-model="draft.content" maxlength="500" rows="6" placeholder="记录对未来对话有帮助的内容…" /></label><footer><button type="button" @click="closeEdit">取消</button><button type="button" :disabled="!draft.content.trim()" @click="saveEdit">保存</button></footer></section></div>

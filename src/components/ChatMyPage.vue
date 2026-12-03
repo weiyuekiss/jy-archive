@@ -162,7 +162,7 @@ function selectSound(kind, event) {
 .account button:disabled{cursor:default;opacity:.45}
 .account svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .account button:focus-visible,.account input:focus-visible,.account textarea:focus-visible,.upload-sound:focus-within{outline:2px solid var(--account-accent);outline-offset:4px}
-.identity-card{display:flex;align-items:center;gap:18px;margin:12px 0 72px!important;padding:21px 19px;border:1px solid #e7ece9;border-radius:22px;background:linear-gradient(145deg,#ffffffed,#f5f8f6e8);box-shadow:0 10px 28px #30483e0b}
+.identity-card{display:flex;align-items:center;gap:18px;margin:12px 0 72px!important;padding:21px 19px;border:1px solid #e7ece9;border-radius:22px;background:linear-gradient(145deg,#ffffffed,#f5f8f6e8);box-shadow:0 10px 28px #30483e06}
 .identity-avatar{display:grid;place-items:center;width:78px;height:78px;flex:none;padding:0;border:0;border-radius:50%;overflow:hidden;background:#e8eeeb;color:#91aaa0;box-shadow:0 0 0 4px #fff,0 3px 12px #43594c16}
 .identity-avatar img{width:100%;height:100%;object-fit:cover}
 .identity-avatar svg{width:100%;height:100%;fill:currentColor;stroke:none}

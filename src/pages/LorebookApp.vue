@@ -419,7 +419,7 @@ onMounted(() => { void loadLorebook() })
 
 <style scoped>
 /* 世界书：iOS 26 风格。毛玻璃导航、大标题、圆角分组列表、系统蓝与系统红。所有类名带 lb- 前缀。 */
-.lb-app{position:fixed;inset:0;z-index:42;display:flex;flex-direction:column;overflow:hidden;background:#f2f2f7;color:#000;font-family:-apple-system,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+.lb-app{position:fixed;inset:0;z-index:42;display:flex;flex-direction:column;overflow:hidden;background:#f2f2f7;color:#000;font-family: inherit;-webkit-font-smoothing:antialiased}
 .lb-nav{position:relative;z-index:2;flex:none;display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:rgba(242,242,247,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:.5px solid rgba(0,0,0,.12)}
 .lb-nav-title{text-align:center;font-size:17px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .lb-glass-btn{width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 1px 3px rgba(0,0,0,.08);color:#0a84ff;cursor:pointer}
@@ -487,7 +487,7 @@ onMounted(() => { void loadLorebook() })
 .lb-fade-enter-active,.lb-fade-leave-active{transition:opacity .2s}
 .lb-fade-enter-from,.lb-fade-leave-to{opacity:0}
 /* 文件夹：Windows 10 资源管理器风格。白底网格、黄色文件夹图标、悬停和拖入时浅蓝框。 */
-.lb-folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:2px;margin:0 0 4px;padding:8px;border-radius:14px;background:#fff;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+.lb-folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:2px;margin:0 0 4px;padding:8px;border-radius:14px;background:#fff;font-family: inherit}
 .lb-folder-tile{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:8px 4px;border:1px solid transparent;border-radius:3px;background:transparent;font:inherit;color:#000;cursor:pointer}
 .lb-folder-tile:hover{background:rgba(204,232,255,.35);border-color:rgba(153,209,255,.7)}
 .lb-folder-tile.is-drop{background:rgba(204,232,255,.8);border-color:#3399ff}
@@ -495,7 +495,7 @@ onMounted(() => { void loadLorebook() })
 .lb-folder-new{display:grid;place-items:center;width:52px;height:43px;border:1px dashed #9a9a9e;border-radius:4px;color:#555}
 .lb-folder-name{max-width:100%;font-size:12px;line-height:1.3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .lb-folder-count{font-size:11px;color:#666}
-.lb-explorer-bar{display:flex;align-items:center;gap:6px;min-height:40px;margin:8px 0 0;padding:4px 8px;border-radius:10px;background:#fff;font-family:"Segoe UI","Microsoft YaHei",sans-serif;font-size:13px;color:#000}
+.lb-explorer-bar{display:flex;align-items:center;gap:6px;min-height:40px;margin:8px 0 0;padding:4px 8px;border-radius:10px;background:#fff;font-family: inherit;font-size:13px;color:#000}
 .lb-up{display:flex;align-items:center;gap:2px;flex:none;padding:4px 6px;border:1px solid transparent;border-radius:3px;background:transparent;font:inherit;color:#000;cursor:pointer}
 .lb-up:hover{background:rgba(204,232,255,.35)}
 .lb-up.is-drop{background:rgba(204,232,255,.8);border-color:#3399ff}

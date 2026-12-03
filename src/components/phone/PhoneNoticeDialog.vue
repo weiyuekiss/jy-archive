@@ -68,7 +68,7 @@ async function copyDetail() {
   background: #f7f8fa;
   color: #565c65;
   box-shadow: 0 12px 48px #343b4814;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  font-family: inherit;
 }
 .pn-card h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: #565c65; }
 .pn-card h2.is-error { color: #c0392b; }

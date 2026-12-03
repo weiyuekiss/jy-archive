@@ -1097,7 +1097,7 @@ function selectDraftAvatar(event) {
 /* 仅统一人物应用的字体，包含子组件、弹窗及表单控件。 */
 .character-app,
 .character-app * {
-  font-family: "Unifont", "Microsoft YaHei", "PingFang SC", sans-serif !important;
+  font-family: inherit !important;
   font-weight: normal !important;
 }
 </style>
@@ -1412,7 +1412,7 @@ button,input{font:inherit}.masthead{height:57px;flex:none;display:grid;grid-temp
 .wall-back:active,.wall-add:active,.wall-world:active,.wall-zoom button:active:not(:disabled){transform:scale(.94)}
 .wall-add{background:#1c1c1e;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18)}
 .wall-add:hover{background:#2c2c2e}
-.wall-world{width:auto;min-width:52px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600}
+.wall-world{width:auto;min-width:52px;padding:0 14px;border-radius:999px;font-size:12px;font-weight:600;flex:none;white-space:nowrap;writing-mode:horizontal-tb}
 /* 角色档案：与新建页同款的小巧加密文件卡片。 */
 .pf-page{position:fixed;inset:0;z-index:42;display:flex;align-items:center;justify-content:center;overflow:auto;box-sizing:border-box;padding:24px;background:#ffffff;color:#1d1d1f}
 .pf-file{width:min(100%,300px);display:flex;flex-direction:column;align-items:stretch;gap:14px;font-family:ui-monospace,Menlo,Consolas,monospace}

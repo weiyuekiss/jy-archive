@@ -18,7 +18,7 @@ import { backgroundNotice, closeBackgroundNotice } from '@/stores/backgroundJobs
 
 <style scoped>
 .bn-backdrop { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; box-sizing: border-box; background: rgba(0, 0, 0, .45); }
-.bn-card { width: min(100%, 340px); max-height: calc(100dvh - 40px); overflow: auto; box-sizing: border-box; padding: 22px; border-radius: 18px; background: #f7f8fa; color: #3c3c43; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; }
+.bn-card { width: min(100%, 340px); max-height: calc(100dvh - 40px); overflow: auto; box-sizing: border-box; padding: 22px; border-radius: 18px; background: #f7f8fa; color: #3c3c43; font-family: inherit; }
 .bn-card h2 { margin: 0 0 8px; font-size: 17px; font-weight: 600; }
 .bn-card h2.is-error { color: #d70015; }
 .bn-message { margin: 0 0 12px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }

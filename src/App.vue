@@ -10,12 +10,14 @@ import { dockApps, homeApps } from '@/apps'
 import { activeApp, closeApp } from '@/stores/desktop'
 import { theme, wallpaperCss, glassVars } from '@/stores/theme'
 import { checkForAppUpdate, reloadWithLatestVersion, updateAvailable, appVersion, appBuildTime } from '@/pwa'
+import { ensureBuiltinContacts } from '@/stores/builtinContacts'
 
 
 // Dock 已移除，原 Dock 应用与主屏应用一起放在主屏网格上
 const desktopApps = [...dockApps, ...homeApps]
 
 const showWelcome = ref(true)
+const welcomeIcon = `${import.meta.env.BASE_URL}icon-192.png`
 const showUpdatePrompt = computed(() => updateAvailable.value)
 const showBuildInfo = ref(true)
 let enterTimer
@@ -23,6 +25,7 @@ let buildInfoTimer
 
 onMounted(() => {
   void checkForAppUpdate()
+  void ensureBuiltinContacts()
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   enterTimer = window.setTimeout(() => {
     showWelcome.value = false
@@ -59,11 +62,11 @@ watch(statusThemeColor, (color) => {
 
 <template>
   <transition name="welcome-screen">
-    <section v-if="showWelcome" class="welcome-screen" aria-label="JY Archive 正在启动" role="status">
-      <svg class="welcome-mark" viewBox="0 0 88 72" fill="none" aria-hidden="true">
-        <path class="mark-j" d="M16 15H37V45C37 54 32 59 24 59C16 59 11 54 11 47" />
-        <path class="mark-y" d="M48 15L62 36L76 15M62 36V59" />
-      </svg>
+    <section v-if="showWelcome" class="welcome-screen" aria-label="芽团团机 正在启动" role="status">
+      <div class="welcome-brand">
+        <img class="welcome-icon" :src="welcomeIcon" alt="" aria-hidden="true" />
+        <span class="welcome-name">芽团团机</span>
+      </div>
     </section>
   </transition>
   <main
@@ -106,18 +109,26 @@ watch(statusThemeColor, (color) => {
   background: #f7f8fa;
 }
 
-.welcome-mark {
-  width: 76px;
-  height: auto;
-  overflow: visible;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.welcome-brand {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
   animation: mark-arrive 450ms cubic-bezier(.22, 1, .36, 1) 180ms both;
 }
 
-.mark-j { stroke: #565c65; }
-.mark-y { stroke: #8d9eaf; }
+.welcome-icon {
+  width: 88px;
+  height: 88px;
+  border-radius: 22px;
+  box-shadow: 0 8px 24px #343b4818;
+}
+
+.welcome-name {
+  color: #565c65;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
 
 .welcome-screen-leave-active {
   transition: opacity 250ms ease-out;
@@ -181,7 +192,7 @@ watch(statusThemeColor, (color) => {
 .update-reload:focus-visible { outline: 2px solid #8d9eaf; outline-offset: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .welcome-mark { animation: none; }
+  .welcome-brand { animation: none; }
   .welcome-screen-leave-active { transition: none; }
 }
 

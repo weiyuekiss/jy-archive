@@ -29,8 +29,8 @@ export default defineConfig(() => {
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         id: base,
-        name: 'JY Archive',
-        short_name: 'JY Archive',
+        name: '芽团团机',
+        short_name: '芽团团机',
         description: '把日常，慢慢收进来。',
         lang: 'zh-CN',
         start_url: base,

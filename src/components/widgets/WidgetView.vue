@@ -72,7 +72,7 @@ const coupleDays = computed(() => {
 </script>
 
 <template>
-  <div class="widget" :class="[`w-${props.type}`, { 'is-glass': isGlass, 'is-flat': ['clock-bold', 'music-disc', 'profile-card-clean', 'couple-day'].includes(props.type) }]">
+  <div class="widget" :class="[`w-${props.type}`, { 'is-glass': isGlass, 'is-flat': ['clock-analog', 'clock-date', 'clock-bold', 'music-disc', 'profile-card-clean', 'couple-day'].includes(props.type) }]">
     <!-- 2×2 极简时钟 -->
     <div v-if="type === 'clock-analog'" class="clock">
       <span v-for="i in 12" :key="i" class="tick" :style="{ transform: `rotate(${i * 30}deg)` }" />

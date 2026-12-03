@@ -35,7 +35,7 @@ const POKE_LINES = [
 // 系统提示词随用户设置的名字和人格变化，不再写死
 function buildSystemPrompt() {
   return [
-    `你是 JY Archive 应用里的桌宠，名字叫${petSettings.name}。`,
+    `你是芽团团机应用里的桌宠，名字叫${petSettings.name}。`,
     `你的人格：${petSettings.persona}`,
     '每次回复不超过三句。',
     '你可以帮用户解答怎么使用这个应用的问题。应用的页面有：聊天、人物、设置、美化。',

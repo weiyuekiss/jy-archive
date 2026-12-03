@@ -151,7 +151,7 @@ function goBack() {
   display: flex;
   flex-direction: column;
   color: #fff;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  font-family: inherit;
   background: #0e1621;
 }
 

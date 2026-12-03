@@ -71,7 +71,7 @@ function shoot() {
 </template>
 
 <style scoped>
-.cam { height: 100%; display: flex; flex-direction: column; background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; overflow: hidden; }
+.cam { height: 100%; display: flex; flex-direction: column; background: #000; color: #fff; font-family: inherit; overflow: hidden; }
 .cam-top { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 16px; }
 .cam-back { border: 0; background: none; color: #ffd60a; font-size: 30px; line-height: 1; cursor: pointer; padding: 0; }
 .cam-flash, .cam-live { color: #ffd60a; font-size: 18px; }

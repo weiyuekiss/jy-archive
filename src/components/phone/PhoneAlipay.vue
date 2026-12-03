@@ -226,7 +226,7 @@ function goBack() {
   flex-direction: column;
   background: #f5f6f8;
   color: #1f1f1f;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  font-family: inherit;
   overflow: hidden;
 }
 .ap-top {
